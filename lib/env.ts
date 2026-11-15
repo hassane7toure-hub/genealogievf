@@ -4,6 +4,10 @@ export function isClerkConfigured(): boolean {
   return Boolean(publishable?.startsWith("pk_") && secret?.startsWith("sk_"));
 }
 
+export function isBlobConfigured(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
 export function isDatabaseConfigured(): boolean {
   const url = process.env.DATABASE_URL;
   return Boolean(url && url.startsWith("postgres"));

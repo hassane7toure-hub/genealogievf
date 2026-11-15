@@ -27,9 +27,9 @@ export default async function FamilyTreePage({
   }, { root: null, people: [] });
 
   const viewRequested = Boolean(personne);
-  const { tree, detached, focusedId, unknown } = viewRequested
+  const { tree, detached, focusedId, unknown, lineageOnly } = viewRequested
     ? prepareVisibleTree(value.people, value.root?.id, personne === "lignee" ? undefined : personne)
-    : { tree: null, detached: [], focusedId: null, unknown: false };
+    : { tree: null, detached: [], focusedId: null, unknown: false, lineageOnly: false };
   const focused = focusedId ? value.people.find((person) => person.id === focusedId) : null;
   const options = value.people
     .map((person) => ({ id: person.id, label: personDisplayName(person) }))
@@ -41,10 +41,10 @@ export default async function FamilyTreePage({
         <h1 className="font-heading text-3xl leading-tight sm:text-4xl">Arbre familial</h1>
         <p className="mt-2 text-muted-foreground">
           {focused
-            ? `L'arbre commence à ${personDisplayName(focused)} et montre sa descendance.`
+            ? `Lignée de ${personDisplayName(focused)} jusqu'au premier ancêtre. Les autres membres n'apparaissent pas.`
             : personne === "lignee"
               ? "Lignée complète, de la racine jusqu'aux descendants visibles."
-              : "Choisissez une personne. L'arbre s'affiche à partir d'elle."}
+              : "Choisissez une personne pour voir uniquement sa lignée jusqu'au premier ancêtre."}
         </p>
       </div>
       <TreePersonChoice
@@ -54,9 +54,15 @@ export default async function FamilyTreePage({
       />
       {unavailable ? <DatabaseUnavailable /> : null}
       {tree ? (
-        <FamilyTreeCanvas key={tree.id} root={tree} selectedId={focusedId ?? value.root?.id} personBasePath="/espace/personnes" />
+        <FamilyTreeCanvas
+          key={tree.id}
+          root={tree}
+          selectedId={focusedId ?? value.root?.id}
+          personBasePath="/espace/personnes"
+          lineageOnly={lineageOnly}
+        />
       ) : !unavailable && !viewRequested ? (
-        <EmptyState title="Aucune personne choisie" description="Sélectionnez une personne, puis affichez sa descendance." />
+        <EmptyState title="Aucune personne choisie" description="Sélectionnez une personne pour afficher sa lignée jusqu'au premier ancêtre." />
       ) : !unavailable && unknown ? (
         <EmptyState title="Personne inaccessible" description="Cette fiche n'est pas visible avec votre accès." />
       ) : !unavailable ? (

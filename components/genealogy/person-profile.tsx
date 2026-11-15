@@ -20,10 +20,14 @@ export function PersonProfile({
   person,
   profileHref,
   treeHref,
+  editHref,
+  auditHref,
 }: {
   person: LoadedPerson;
   profileHref: (id: string) => string;
   treeHref?: string;
+  editHref?: string;
+  auditHref?: string;
 }) {
   return (
     <article className="grid gap-6">
@@ -36,10 +40,24 @@ export function PersonProfile({
           <ConfidenceBadge level={person.confidenceLevel} />
           <ValidationBadge status={person.validationStatus} />
         </div>
-        {treeHref ? (
-          <Button asChild variant="outline" className="mt-4">
-            <Link href={treeHref}>Voir l&apos;arbre depuis cette personne</Link>
-          </Button>
+        {treeHref || editHref || auditHref ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {treeHref ? (
+              <Button asChild variant="outline">
+                <Link href={treeHref}>Voir la lignée jusqu&apos;au premier ancêtre</Link>
+              </Button>
+            ) : null}
+            {editHref ? (
+              <Button asChild>
+                <Link href={editHref}>Modifier la fiche</Link>
+              </Button>
+            ) : null}
+            {auditHref ? (
+              <Button asChild variant="outline">
+                <Link href={auditHref}>Piste d&apos;audit</Link>
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </header>
 

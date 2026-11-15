@@ -31,7 +31,10 @@ export function TreePersonChoice({
   return (
     <form action={actionPath} className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
       <div className="grid gap-2">
-        <Label htmlFor="filtre-personne">Afficher l&apos;arbre à partir de</Label>
+        <Label htmlFor="filtre-personne">Choisir un membre</Label>
+        <p className="text-sm text-muted-foreground">
+          La lignée affichée relie ce membre au premier ancêtre. Les frères, sœurs et autres branches restent masqués. La lignée complète montre tout l&apos;arbre.
+        </p>
         <Input
           id="filtre-personne"
           value={query}

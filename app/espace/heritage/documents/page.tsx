@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { AccessDenied } from "@/components/family/access-denied";
 import { DocumentForm, SubmitHeritageButton } from "@/components/heritage/heritage-forms";
+import { StoredFile } from "@/components/heritage/stored-file";
 import { HeritageSubnav } from "@/components/heritage/heritage-subnav";
 import { DatabaseUnavailable } from "@/components/heritage/database-unavailable";
 import { EmptyState } from "@/components/heritage/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActor } from "@/lib/auth";
 import { canAccessFamilyLife, canWriteGenealogy, confidentialityLabel } from "@/lib/authorization";
+import { fileHref } from "@/lib/heritage/files";
 import { confidenceLabel, documentKindLabel, validationStatusLabel } from "@/lib/heritage/labels";
 import { listDocuments } from "@/lib/heritage/queries";
 import { loadGenealogy } from "@/lib/genealogy/safe";
@@ -36,8 +38,11 @@ export default async function DocumentsPage() {
       </div>
       <HeritageSubnav />
       {unavailable ? <DatabaseUnavailable /> : null}
-      {canWriteGenealogy(actor) ? (
-        <DocumentForm people={value.people.map((person) => ({ id: person.id, firstName: person.firstName, lastName: person.lastName }))} />
+      {canWriteGenealogy(actor) && actor.user ? (
+        <DocumentForm
+          ownerId={actor.user.id}
+          people={value.people.map((person) => ({ id: person.id, firstName: person.firstName, lastName: person.lastName }))}
+        />
       ) : null}
       {!unavailable && value.documents.length === 0 ? (
         <EmptyState title="Aucun document" description="Ajoutez une pièce avec son lieu de conservation et son niveau de confiance." />
@@ -59,11 +64,16 @@ export default async function DocumentsPage() {
                   </p>
                 ) : null}
                 {document.description ? <p className="whitespace-pre-wrap">{document.description}</p> : null}
-                {document.fileUrl ? (
-                  <a href={document.fileUrl} className="break-all text-primary underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
-                    Ouvrir le fichier
-                  </a>
-                ) : null}
+                {document.media
+                  .filter((medium) => medium.url === document.fileUrl)
+                  .map((medium) => (
+                    <StoredFile
+                      key={medium.id}
+                      href={fileHref(medium.url, { mediaId: medium.id })}
+                      mime={medium.mimeType}
+                      label={medium.title}
+                    />
+                  ))}
                 {canWriteGenealogy(actor) && (document.validationStatus === "DRAFT" || document.validationStatus === "REJECTED") ? (
                   <SubmitHeritageButton target="DOCUMENT" targetId={document.id} />
                 ) : null}

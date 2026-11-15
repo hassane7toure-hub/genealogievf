@@ -8,6 +8,7 @@ import { requireActor } from "@/lib/auth";
 import { canAccessFamilyLife, canManageFinance, canWriteFamilyLife } from "@/lib/authorization";
 import { writeAuditLog } from "@/lib/audit";
 import { requirePrisma } from "@/lib/db";
+import { nextCashReportReference } from "@/lib/family/cash";
 
 export type FamilyFormState = { error?: string } | null;
 
@@ -316,6 +317,104 @@ export async function createExpenseAction(
     newValue: { amount, title: parsed.data.name },
   });
   revalidatePath("/espace/caisse");
+  return null;
+}
+
+function revalidateCash(meetingId: string) {
+  revalidatePath("/espace/caisse");
+  revalidatePath(`/espace/caisse/${meetingId}`);
+  revalidatePath("/espace/reunions");
+}
+
+function parseAmount(raw: string) {
+  const amount = Number(raw.replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(amount) ? amount : null;
+}
+
+export async function createCashReportAction(
+  _previous: FamilyFormState,
+  formData: FormData,
+): Promise<FamilyFormState> {
+  const actor = await requireActor();
+  if (!canManageFinance(actor) || !actor.user) {
+    return { error: "Le rapport de caisse est réservé aux membres C3." };
+  }
+
+  const meetingId = String(formData.get("meetingId") ?? "");
+  const opening = parseAmount(String(formData.get("openingBalance") ?? ""));
+  const notes = optionalText(formData.get("notes"));
+  if (!meetingId) return { error: "La réunion est introuvable." };
+  if (opening === null) return { error: "Le solde de la veille est invalide." };
+
+  const prisma = requirePrisma();
+  const meeting = await prisma.meeting.findUnique({ where: { id: meetingId }, include: { cashReport: true } });
+  if (!meeting) return { error: "La réunion est introuvable." };
+  if (meeting.cashReport) return { error: "Cette réunion a déjà un rapport de caisse." };
+
+  const reference = await nextCashReportReference(meeting.startsAt);
+  const report = await prisma.cashReport.create({
+    data: {
+      meetingId,
+      reference,
+      openingBalance: new Prisma.Decimal(opening),
+      notes,
+      confidentialityLevel: "C3",
+      authorUserId: actor.user.id,
+    },
+  });
+  await writeAuditLog({
+    actorUserId: actor.user.id,
+    action: "CREATE",
+    entityType: "CashReport",
+    entityId: report.id,
+    newValue: { reference, meetingId, openingBalance: opening },
+  });
+  revalidateCash(meetingId);
+  return null;
+}
+
+export async function addCashLineAction(
+  _previous: FamilyFormState,
+  formData: FormData,
+): Promise<FamilyFormState> {
+  const actor = await requireActor();
+  if (!canManageFinance(actor) || !actor.user) {
+    return { error: "Le rapport de caisse est réservé aux membres C3." };
+  }
+
+  const reportId = String(formData.get("reportId") ?? "");
+  const kind = formData.get("kind");
+  const label = String(formData.get("label") ?? "").trim();
+  const amount = parseAmount(String(formData.get("amount") ?? ""));
+  const occurredAt = new Date(String(formData.get("occurredAt") ?? ""));
+  const detail = optionalText(formData.get("detail"));
+  if (kind !== "INCOME" && kind !== "EXPENSE") return { error: "Choisissez une entrée ou une dépense." };
+  if (label.length < 2) return { error: "Le libellé est trop court." };
+  if (amount === null || amount <= 0) return { error: "Le montant est invalide." };
+  if (Number.isNaN(occurredAt.getTime())) return { error: "La date est invalide." };
+
+  const prisma = requirePrisma();
+  const report = await prisma.cashReport.findUnique({ where: { id: reportId } });
+  if (!report) return { error: "Ce rapport n'existe pas." };
+
+  const line = await prisma.cashReportLine.create({
+    data: {
+      reportId,
+      kind,
+      label,
+      amount: new Prisma.Decimal(amount),
+      occurredAt,
+      detail,
+    },
+  });
+  await writeAuditLog({
+    actorUserId: actor.user.id,
+    action: "CREATE",
+    entityType: "CashReportLine",
+    entityId: line.id,
+    newValue: { reportId, kind, label, amount },
+  });
+  revalidateCash(report.meetingId);
   return null;
 }
 

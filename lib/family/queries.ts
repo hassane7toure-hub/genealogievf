@@ -86,6 +86,32 @@ export async function listExpenses(actor: Actor) {
   });
 }
 
+const cashLines = { orderBy: [{ occurredAt: "asc" as const }, { createdAt: "asc" as const }] };
+
+export async function listCashReports(actor: Actor) {
+  if (!canManageFinance(actor)) return [];
+  const prisma = requirePrisma();
+  return prisma.cashReport.findMany({
+    where: visibleWhere(actor),
+    include: { meeting: true, lines: cashLines },
+    orderBy: { meeting: { startsAt: "desc" } },
+  });
+}
+
+export async function getMeetingForCash(actor: Actor, meetingId: string) {
+  if (!canManageFinance(actor)) return null;
+  const prisma = requirePrisma();
+  const meeting = await prisma.meeting.findUnique({
+    where: { id: meetingId },
+    include: { cashReport: { include: { lines: cashLines } } },
+  });
+  if (!meeting || !canAccessLevel(actor, meeting.confidentialityLevel)) return null;
+  if (meeting.cashReport && !canAccessLevel(actor, meeting.cashReport.confidentialityLevel)) {
+    return { ...meeting, cashReport: null };
+  }
+  return meeting;
+}
+
 export async function listNotifications(actor: Actor) {
   if (!actor.user) return [];
   const prisma = requirePrisma();

@@ -130,3 +130,25 @@ export async function listVisiblePeopleForTree(actor: Actor) {
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
   });
 }
+
+export async function findOpenPersonRevision(personId: string) {
+  const prisma = requirePrisma();
+  return prisma.validationRequest.findFirst({
+    where: { target: "PERSON", targetId: personId, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } },
+    include: {
+      submittedBy: true,
+      decisions: { where: { kind: "APPROVED" }, select: { id: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function listPersonAudit(personId: string) {
+  const prisma = requirePrisma();
+  return prisma.auditLog.findMany({
+    where: { entityType: "Person", entityId: personId },
+    include: { actor: true },
+    orderBy: { createdAt: "desc" },
+    take: 80,
+  });
+}

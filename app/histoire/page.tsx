@@ -1,26 +1,22 @@
 import type { Metadata } from "next";
 import { SiteFooter, SiteHeader } from "@/components/layout/site-chrome";
 import { loadGenealogy } from "@/lib/genealogy/safe";
+import { fileHref } from "@/lib/heritage/files";
 import { confidenceLabel, documentKindLabel, sourceTypeLabel } from "@/lib/heritage/labels";
+import { StoredFile } from "@/components/heritage/stored-file";
 import { listPublicHeritage } from "@/lib/heritage/queries";
 
 export const metadata: Metadata = {
   title: "Histoire",
 };
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(date);
-}
-
 export default async function HistoryPage() {
   const { value } = await loadGenealogy(() => listPublicHeritage(), {
     testimonies: [],
     documents: [],
     sources: [],
-    reports: [],
   });
-  const hasPublications =
-    value.sources.length + value.testimonies.length + value.documents.length + value.reports.length > 0;
+  const hasPublications = value.sources.length + value.testimonies.length + value.documents.length > 0;
 
   return (
     <>
@@ -76,6 +72,14 @@ export default async function HistoryPage() {
                       Témoignage de {testimony.speakerName} · confiance {confidenceLabel(testimony.confidenceLevel).toLowerCase()}. Ce récit reste un témoignage, même après publication.
                     </p>
                     {testimony.summary ? <p className="whitespace-pre-wrap text-muted-foreground">{testimony.summary}</p> : null}
+                    {testimony.media.map((medium) => (
+                      <StoredFile
+                        key={medium.id}
+                        href={fileHref(medium.url, { mediaId: medium.id })}
+                        mime={medium.mimeType}
+                        label={medium.title}
+                      />
+                    ))}
                   </article>
                 ))}
               </section>
@@ -90,18 +94,13 @@ export default async function HistoryPage() {
                       {documentKindLabel(document.kind)} · confiance {confidenceLabel(document.confidenceLevel).toLowerCase()}
                     </p>
                     {document.description ? <p className="whitespace-pre-wrap text-muted-foreground">{document.description}</p> : null}
-                  </article>
-                ))}
-              </section>
-            ) : null}
-            {value.reports.length > 0 ? (
-              <section className="grid gap-4">
-                <h2 className="font-heading text-2xl">Procès-verbaux publics</h2>
-                {value.reports.map((report) => (
-                  <article key={report.id} className="grid gap-1">
-                    <h3 className="font-medium">{report.title}</h3>
-                    <p className="text-sm text-muted-foreground">{formatDate(report.meetingDate)}</p>
-                    <p className="whitespace-pre-wrap text-muted-foreground">{report.decision}</p>
+                    <StoredFile
+                      href={fileHref(document.fileUrl, {
+                        mediaId: document.media.find((item) => item.url === document.fileUrl)?.id,
+                      })}
+                      mime={document.media.find((item) => item.url === document.fileUrl)?.mimeType}
+                      label="Ouvrir le document"
+                    />
                   </article>
                 ))}
               </section>

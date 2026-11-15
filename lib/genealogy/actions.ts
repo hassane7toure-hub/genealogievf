@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { ConfidentialityLevel, ConfidenceLevel, Gender, Prisma, SpouseKind } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
-import { canAccessLevel, canWriteGenealogy } from "@/lib/authorization";
+import { canAccessLevel, canRevisePerson, canWriteGenealogy } from "@/lib/authorization";
 import { writeAuditLog } from "@/lib/audit";
 import { requirePrisma } from "@/lib/db";
-import { findHomonyms } from "@/lib/genealogy/queries";
 import { personDisplayName } from "@/lib/genealogy/format";
+import { proposalPayload, snapshotsEqual, type PersonSnapshot } from "@/lib/genealogy/proposal";
+import { findHomonyms } from "@/lib/genealogy/queries";
 
 export type PersonFormState = {
   error?: string;
@@ -280,4 +281,282 @@ export async function createSpouseAction(
   });
 
   return null;
+}
+
+function emptyToNull(value: string | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+function sameName(left: string, right: string) {
+  return left.localeCompare(right, "fr", { sensitivity: "accent" }) === 0;
+}
+
+async function parentCreatesCycle(
+  prisma: ReturnType<typeof requirePrisma>,
+  personId: string,
+  parentId: string,
+) {
+  if (parentId === personId) return true;
+  const seen = new Set<string>();
+  const queue = [personId];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current || seen.has(current)) continue;
+    seen.add(current);
+    const children = await prisma.parentChild.findMany({
+      where: { parentId: current },
+      select: { childId: true },
+    });
+    for (const child of children) {
+      if (child.childId === parentId) return true;
+      queue.push(child.childId);
+    }
+  }
+  return false;
+}
+
+async function personSnapshot(
+  prisma: ReturnType<typeof requirePrisma>,
+  person: {
+    firstName: string;
+    lastName: string;
+    otherNames: string | null;
+    gender: string;
+    birthDateText: string | null;
+    birthPlace: string | null;
+    deathDateText: string | null;
+    deathPlace: string | null;
+    occupation: string | null;
+    cityOfResidence: string | null;
+    biography: string | null;
+    familyBranchId: string | null;
+    confidentialityLevel: string;
+    confidenceLevel: string;
+  },
+  fatherId: string | null,
+  motherId: string | null,
+): Promise<PersonSnapshot> {
+  const [branch, father, mother] = await Promise.all([
+    person.familyBranchId
+      ? prisma.familyBranch.findUnique({ where: { id: person.familyBranchId }, select: { name: true } })
+      : null,
+    fatherId
+      ? prisma.person.findUnique({
+          where: { id: fatherId },
+          select: { firstName: true, lastName: true, otherNames: true },
+        })
+      : null,
+    motherId
+      ? prisma.person.findUnique({
+          where: { id: motherId },
+          select: { firstName: true, lastName: true, otherNames: true },
+        })
+      : null,
+  ]);
+
+  return {
+    firstName: person.firstName,
+    lastName: person.lastName,
+    otherNames: person.otherNames,
+    gender: person.gender === "FEMALE" || person.gender === "MALE" ? person.gender : "UNKNOWN",
+    birthDateText: person.birthDateText,
+    birthPlace: person.birthPlace,
+    deathDateText: person.deathDateText,
+    deathPlace: person.deathPlace,
+    occupation: person.occupation,
+    cityOfResidence: person.cityOfResidence,
+    biography: person.biography,
+    familyBranchId: person.familyBranchId,
+    familyBranchName: branch?.name ?? null,
+    confidentialityLevel:
+      person.confidentialityLevel === "C0" ||
+      person.confidentialityLevel === "C1" ||
+      person.confidentialityLevel === "C2" ||
+      person.confidentialityLevel === "C3"
+        ? person.confidentialityLevel
+        : "C1",
+    confidenceLevel:
+      person.confidenceLevel === "LOW" ||
+      person.confidenceLevel === "MEDIUM" ||
+      person.confidenceLevel === "HIGH" ||
+      person.confidenceLevel === "VERY_HIGH"
+        ? person.confidenceLevel
+        : "MEDIUM",
+    fatherId,
+    fatherName: father ? personDisplayName(father) : null,
+    motherId,
+    motherName: mother ? personDisplayName(mother) : null,
+  };
+}
+
+export async function updatePersonAction(
+  _previous: PersonFormState,
+  formData: FormData,
+): Promise<PersonFormState> {
+  const actor = await requireActor();
+  if (!canRevisePerson(actor) || !actor.user) {
+    return { error: "Seuls les membres habilités C3 peuvent modifier une fiche." };
+  }
+
+  const personId = String(formData.get("personId") ?? "");
+  const parsed = personSchema.safeParse({
+    firstName: formData.get("firstName"),
+    lastName: formData.get("lastName"),
+    otherNames: emptyToUndefined(String(formData.get("otherNames") ?? "")),
+    gender: formData.get("gender") || "UNKNOWN",
+    birthDateText: emptyToUndefined(String(formData.get("birthDateText") ?? "")),
+    birthPlace: emptyToUndefined(String(formData.get("birthPlace") ?? "")),
+    deathDateText: emptyToUndefined(String(formData.get("deathDateText") ?? "")),
+    deathPlace: emptyToUndefined(String(formData.get("deathPlace") ?? "")),
+    occupation: emptyToUndefined(String(formData.get("occupation") ?? "")),
+    cityOfResidence: emptyToUndefined(String(formData.get("cityOfResidence") ?? "")),
+    biography: emptyToUndefined(String(formData.get("biography") ?? "")),
+    familyBranchId: emptyToUndefined(String(formData.get("familyBranchId") ?? "")),
+    confidentialityLevel: formData.get("confidentialityLevel") || "C1",
+    confidenceLevel: formData.get("confidenceLevel") || "MEDIUM",
+    fatherId: emptyToUndefined(String(formData.get("fatherId") ?? "")),
+    motherId: emptyToUndefined(String(formData.get("motherId") ?? "")),
+    confirmHomonyms: emptyToUndefined(String(formData.get("confirmHomonyms") ?? "")),
+  });
+
+  const submittedValues = Object.fromEntries(
+    [...formData.entries()].map(([key, value]) => [key, String(value)]),
+  );
+
+  if (!parsed.success || !personId) {
+    return {
+      error: parsed.success ? "La fiche à modifier est introuvable." : parsed.error.issues[0]?.message ?? "Données invalides.",
+      values: submittedValues,
+    };
+  }
+
+  const data = parsed.data;
+  const confidentialityLevel = data.confidentialityLevel as ConfidentialityLevel;
+  if (!canAccessLevel(actor, confidentialityLevel)) {
+    return {
+      error: "Vous ne pouvez pas enregistrer une fiche à ce niveau de confidentialité.",
+      values: submittedValues,
+    };
+  }
+  if (data.fatherId && data.fatherId === data.motherId) {
+    return { error: "Le père et la mère doivent être deux fiches distinctes.", values: submittedValues };
+  }
+
+  const prisma = requirePrisma();
+  const existing = await prisma.person.findUnique({
+    where: { id: personId },
+    include: { childLinks: true },
+  });
+  if (!existing || !canAccessLevel(actor, existing.confidentialityLevel)) {
+    return { error: "Cette fiche est introuvable.", values: submittedValues };
+  }
+
+  const nameChanged = !sameName(existing.firstName, data.firstName) || !sameName(existing.lastName, data.lastName);
+  if (nameChanged) {
+    const homonyms = await findHomonyms({
+      firstName: data.firstName,
+      lastName: data.lastName,
+      excludeId: personId,
+    });
+    if (homonyms.length > 0 && data.confirmHomonyms !== "1") {
+      return {
+        values: submittedValues,
+        homonyms: homonyms.map((person) => ({
+          id: person.id,
+          name: personDisplayName(person),
+          cityOfResidence: person.cityOfResidence,
+        })),
+      };
+    }
+  }
+
+  if (data.familyBranchId) {
+    const branch = await prisma.familyBranch.findUnique({ where: { id: data.familyBranchId }, select: { id: true } });
+    if (!branch) {
+      return { error: "La branche choisie est introuvable.", values: submittedValues };
+    }
+  }
+
+  for (const parentId of [data.fatherId, data.motherId]) {
+    if (!parentId) continue;
+    const parent = await prisma.person.findUnique({ where: { id: parentId }, select: { id: true } });
+    if (!parent) {
+      return { error: "Le parent choisi est introuvable.", values: submittedValues };
+    }
+    if (await parentCreatesCycle(prisma, personId, parentId)) {
+      return {
+        error: "Ce lien créerait une boucle : un parent ne peut pas être cette personne ni l'un de ses descendants.",
+        values: submittedValues,
+      };
+    }
+  }
+
+  const openRevision = await prisma.validationRequest.findFirst({
+    where: { target: "PERSON", targetId: personId, status: { in: ["SUBMITTED", "UNDER_REVIEW"] } },
+    select: { id: true },
+  });
+  if (openRevision) {
+    return {
+      error: "Une modification de cette fiche est déjà en attente de double validation.",
+      values: submittedValues,
+    };
+  }
+
+  const previousFather = existing.childLinks.find((link) => link.parentRole === "FATHER")?.parentId ?? null;
+  const previousMother = existing.childLinks.find((link) => link.parentRole === "MOTHER")?.parentId ?? null;
+  const [previous, next] = await Promise.all([
+    personSnapshot(prisma, existing, previousFather, previousMother),
+    personSnapshot(prisma, {
+      firstName: data.firstName,
+      lastName: data.lastName,
+      otherNames: emptyToNull(data.otherNames),
+      gender: data.gender,
+      birthDateText: emptyToNull(data.birthDateText),
+      birthPlace: emptyToNull(data.birthPlace),
+      deathDateText: emptyToNull(data.deathDateText),
+      deathPlace: emptyToNull(data.deathPlace),
+      occupation: emptyToNull(data.occupation),
+      cityOfResidence: emptyToNull(data.cityOfResidence),
+      biography: emptyToNull(data.biography),
+      familyBranchId: emptyToNull(data.familyBranchId),
+      confidentialityLevel,
+      confidenceLevel: data.confidenceLevel,
+    }, data.fatherId ?? null, data.motherId ?? null),
+  ]);
+  if (snapshotsEqual(previous, next)) {
+    return { error: "Aucune modification à soumettre.", values: submittedValues };
+  }
+
+  await prisma.validationRequest.create({
+    data: {
+      target: "PERSON",
+      targetId: personId,
+      status: "SUBMITTED",
+      submittedByUserId: actor.user.id,
+      proposedChange: proposalPayload(previous, next),
+    },
+  });
+
+  await writeAuditLog({
+    actorUserId: actor.user.id,
+    action: "PERSON_CHANGE_SUBMITTED",
+    entityType: "Person",
+    entityId: personId,
+    previousValue: previous,
+    newValue: next,
+  });
+  await prisma.notification.create({
+    data: {
+      title: "Fiche soumise à la double validation",
+      body: personDisplayName(existing),
+      href: "/espace/heritage/validation",
+    },
+  });
+
+  revalidatePath("/espace/personnes");
+  revalidatePath(`/espace/personnes/${personId}`);
+  revalidatePath("/espace/heritage/validation");
+  revalidatePath("/espace/notifications");
+  redirect(`/espace/personnes/${personId}`);
 }

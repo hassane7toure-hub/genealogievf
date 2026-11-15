@@ -109,6 +109,8 @@ export function heritageTargetLabel(target: HeritageTarget): string {
       return "Témoignage";
     case "DOCUMENT":
       return "Document";
+    case "PERSON":
+      return "Fiche personne";
   }
 }
 

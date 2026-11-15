@@ -13,6 +13,7 @@ import {
   submitHeritageAction,
   type HeritageFormState,
 } from "@/lib/heritage/actions";
+import { HeritageFileField } from "@/components/heritage/file-field";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,7 +132,7 @@ export function SourceForm({ people }: { people: PersonOption[] }) {
   );
 }
 
-export function TestimonyForm({ people }: { people: PersonOption[] }) {
+export function TestimonyForm({ people, ownerId }: { people: PersonOption[]; ownerId: string }) {
   const [state, action, pending] = useActionState<HeritageFormState, FormData>(createTestimonyAction, null);
   return (
     <form action={action} className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
@@ -165,17 +166,17 @@ export function TestimonyForm({ people }: { people: PersonOption[] }) {
         <Label htmlFor="transcript">Transcription</Label>
         <Textarea id="transcript" name="transcript" rows={5} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field name="audioUrl" label="Audio" type="url" />
-        <Field name="videoUrl" label="Vidéo" type="url" />
-      </div>
+      <HeritageFileField ownerId={ownerId} kind="audio" pathName="audioPath" label="Fichier audio" />
+      <Field name="audioUrl" label="Ou une adresse audio déjà en ligne" type="url" />
+      <HeritageFileField ownerId={ownerId} kind="video" pathName="videoPath" label="Fichier vidéo" />
+      <Field name="videoUrl" label="Ou une adresse vidéo déjà en ligne" type="url" />
       <Levels defaultConfidence="LOW" />
       <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer le brouillon"}</Button>
     </form>
   );
 }
 
-export function DocumentForm({ people }: { people: PersonOption[] }) {
+export function DocumentForm({ people, ownerId }: { people: PersonOption[]; ownerId: string }) {
   const [state, action, pending] = useActionState<HeritageFormState, FormData>(createDocumentAction, null);
   return (
     <form action={action} className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
@@ -205,7 +206,8 @@ export function DocumentForm({ people }: { people: PersonOption[] }) {
         <Field name="archiveLocation" label="Lieu de conservation" />
         <Field name="historicalPeriod" label="Période" />
       </div>
-      <Field name="fileUrl" label="Fichier" type="url" />
+      <HeritageFileField ownerId={ownerId} kind="document" pathName="filePath" label="Fichier" />
+      <Field name="fileUrl" label="Ou une adresse déjà en ligne" type="url" />
       <PersonField people={people} />
       <div className="grid gap-2">
         <Label htmlFor="description">Description</Label>
@@ -217,18 +219,33 @@ export function DocumentForm({ people }: { people: PersonOption[] }) {
   );
 }
 
-export function MeetingReportForm() {
+export function MeetingReportForm({
+  ownerId,
+  meetings,
+}: {
+  ownerId: string;
+  meetings: { id: string; label: string }[];
+}) {
   const [state, action, pending] = useActionState<HeritageFormState, FormData>(createMeetingReportAction, null);
   return (
     <form action={action} className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
       <h2 className="font-heading text-xl">Rédiger un procès-verbal</h2>
       <p className="text-sm text-muted-foreground">
-        Aucune pièce sensible n&apos;est approuvée sans procès-verbal. Cochez la publication seulement si le compte rendu peut être public.
+        Le texte est enregistré en base et publié dans l&apos;espace famille, visible seulement avec l&apos;accès C1. Une référence PV lui est attribuée.
       </p>
       <FormError state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field name="title" label="Titre" required />
         <Field name="meetingDate" label="Date" type="date" required />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="meetingId">Réunion concernée</Label>
+        <select id="meetingId" name="meetingId" className={selectClass} defaultValue="">
+          <option value="">Aucune réunion liée</option>
+          {meetings.map((meeting) => (
+            <option key={meeting.id} value={meeting.id}>{meeting.label}</option>
+          ))}
+        </select>
       </div>
       <div className="grid gap-2">
         <Label htmlFor="membersText">Membres présents</Label>
@@ -239,12 +256,9 @@ export function MeetingReportForm() {
         <Textarea id="decision" name="decision" rows={4} required />
       </div>
       <Field name="signatureNote" label="Mention de signature" />
-      <Field name="fileUrl" label="Fichier du procès-verbal" type="url" />
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" name="published" className="size-4" />
-        Publier ce procès-verbal (niveau C0)
-      </label>
-      <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Enregistrer le procès-verbal"}</Button>
+      <HeritageFileField ownerId={ownerId} kind="report" pathName="filePath" label="Fichier joint, en complément du texte" />
+      <Field name="fileUrl" label="Ou une adresse déjà en ligne" type="url" />
+      <Button type="submit" disabled={pending}>{pending ? "Enregistrement…" : "Publier le procès-verbal"}</Button>
     </form>
   );
 }

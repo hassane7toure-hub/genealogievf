@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { AccessDenied } from "@/components/family/access-denied";
 import { SubmitHeritageButton, TestimonyForm } from "@/components/heritage/heritage-forms";
+import { StoredFile } from "@/components/heritage/stored-file";
 import { HeritageSubnav } from "@/components/heritage/heritage-subnav";
 import { DatabaseUnavailable } from "@/components/heritage/database-unavailable";
 import { EmptyState } from "@/components/heritage/empty-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActor } from "@/lib/auth";
 import { canAccessFamilyLife, canWriteGenealogy, confidentialityLabel } from "@/lib/authorization";
+import { fileHref } from "@/lib/heritage/files";
 import { confidenceLabel, testimonyStageLabel, validationStatusLabel } from "@/lib/heritage/labels";
 import { listTestimonies } from "@/lib/heritage/queries";
 import { loadGenealogy } from "@/lib/genealogy/safe";
@@ -36,8 +38,11 @@ export default async function TestimoniesPage() {
       </div>
       <HeritageSubnav />
       {unavailable ? <DatabaseUnavailable /> : null}
-      {canWriteGenealogy(actor) ? (
-        <TestimonyForm people={value.people.map((person) => ({ id: person.id, firstName: person.firstName, lastName: person.lastName }))} />
+      {canWriteGenealogy(actor) && actor.user ? (
+        <TestimonyForm
+          ownerId={actor.user.id}
+          people={value.people.map((person) => ({ id: person.id, firstName: person.firstName, lastName: person.lastName }))}
+        />
       ) : null}
       {!unavailable && value.testimonies.length === 0 ? (
         <EmptyState title="Aucun témoignage" description="Le recueil oral commence ici, avant toute validation." />
@@ -55,9 +60,12 @@ export default async function TestimoniesPage() {
                 {testimony.summary ? <p className="whitespace-pre-wrap">{testimony.summary}</p> : null}
                 {testimony.transcript ? <p className="whitespace-pre-wrap text-muted-foreground">{testimony.transcript}</p> : null}
                 {testimony.media.map((medium) => (
-                  <a key={medium.id} href={medium.url} className="break-all text-primary underline-offset-4 hover:underline" target="_blank" rel="noreferrer">
-                    {medium.title}
-                  </a>
+                  <StoredFile
+                    key={medium.id}
+                    href={fileHref(medium.url, { mediaId: medium.id })}
+                    mime={medium.mimeType}
+                    label={medium.title}
+                  />
                 ))}
                 {canWriteGenealogy(actor) && (testimony.validationStatus === "DRAFT" || testimony.validationStatus === "REJECTED") ? (
                   <SubmitHeritageButton target="TESTIMONY" targetId={testimony.id} />

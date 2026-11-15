@@ -1,5 +1,5 @@
 import type { HeritageTarget } from "@prisma/client";
-import { canAccessLevel, type Actor } from "@/lib/authorization";
+import { canAccessLevel, canRevisePerson, type Actor } from "@/lib/authorization";
 import { requirePrisma } from "@/lib/db";
 
 function allowedLevels(actor: Actor) {
@@ -42,10 +42,49 @@ export async function listDocuments(actor: Actor) {
 
 export async function listMeetingReports(actor: Actor) {
   const prisma = requirePrisma();
+  await keepMeetingReportsInFamilySpace();
   return prisma.meetingReport.findMany({
     where: visibleWhere(actor),
+    include: { meeting: true },
     orderBy: { meetingDate: "desc" },
   });
+}
+
+async function keepMeetingReportsInFamilySpace() {
+  const prisma = requirePrisma();
+  const pending = await prisma.meetingReport.findMany({
+    where: { OR: [{ reference: null }, { confidentialityLevel: "C0" }] },
+    orderBy: [{ meetingDate: "asc" }, { createdAt: "asc" }],
+    select: { id: true, meetingDate: true, reference: true, confidentialityLevel: true },
+  });
+  if (pending.length === 0) return;
+
+  for (const report of pending) {
+    const reference = report.reference ?? (await nextMeetingReportReference(report.meetingDate));
+    await prisma.meetingReport.update({
+      where: { id: report.id },
+      data: {
+        reference,
+        published: true,
+        confidentialityLevel: "C1",
+      },
+    });
+  }
+}
+
+export async function nextMeetingReportReference(meetingDate: Date) {
+  const prisma = requirePrisma();
+  const year = meetingDate.getFullYear();
+  const prefix = `PV-${year}-`;
+  const rows = await prisma.meetingReport.findMany({
+    where: { reference: { startsWith: prefix } },
+    select: { reference: true },
+  });
+  const highest = rows.reduce((max, row) => {
+    const match = row.reference?.match(/-(\d+)$/);
+    return Math.max(max, match ? Number(match[1]) : 0);
+  }, 0);
+  return `${prefix}${String(highest + 1).padStart(3, "0")}`;
 }
 
 export async function listValidationRequests(actor: Actor) {
@@ -76,15 +115,11 @@ export async function listPublicHeritage() {
   const prisma = requirePrisma();
   const where = { confidentialityLevel: "C0" as const, validationStatus: "PUBLISHED" as const };
   const [testimonies, documents, sources] = await Promise.all([
-    prisma.oralTestimony.findMany({ where, orderBy: { updatedAt: "desc" } }),
-    prisma.historicalDocument.findMany({ where, orderBy: { updatedAt: "desc" } }),
+    prisma.oralTestimony.findMany({ where, include: { media: true }, orderBy: { updatedAt: "desc" } }),
+    prisma.historicalDocument.findMany({ where, include: { media: true }, orderBy: { updatedAt: "desc" } }),
     prisma.source.findMany({ where, orderBy: { updatedAt: "desc" } }),
   ]);
-  const reports = await prisma.meetingReport.findMany({
-    where: { confidentialityLevel: "C0", published: true },
-    orderBy: { meetingDate: "desc" },
-  });
-  return { testimonies, documents, sources, reports };
+  return { testimonies, documents, sources };
 }
 
 export async function loadHeritageTarget(actor: Actor, target: HeritageTarget, targetId: string) {
@@ -98,6 +133,16 @@ export async function loadHeritageTarget(actor: Actor, target: HeritageTarget, t
     const item = await prisma.oralTestimony.findUnique({ where: { id: targetId } });
     if (!item || !canAccessLevel(actor, item.confidentialityLevel)) return null;
     return item;
+  }
+  if (target === "PERSON") {
+    if (!canRevisePerson(actor)) return null;
+    const person = await prisma.person.findUnique({ where: { id: targetId } });
+    if (!person || !canAccessLevel(actor, person.confidentialityLevel)) return null;
+    return {
+      title: `${person.firstName} ${person.lastName}`.trim(),
+      confidentialityLevel: person.confidentialityLevel,
+      validationStatus: person.validationStatus,
+    };
   }
   const item = await prisma.historicalDocument.findUnique({ where: { id: targetId } });
   if (!item || !canAccessLevel(actor, item.confidentialityLevel)) return null;

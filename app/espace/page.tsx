@@ -70,12 +70,12 @@ export default async function DashboardPage() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Shortcut href="/espace/personnes" icon={Users} title="Personnes" text="Consulter et, si vous y êtes autorisé, ajouter une fiche." />
-        <Shortcut href="/espace/arbre" icon={Trees} title="Arbre" text="Choisir une personne et afficher sa descendance." />
+        <Shortcut href="/espace/arbre" icon={Trees} title="Arbre" text="Choisir une personne et afficher sa lignée jusqu'au premier ancêtre." />
         <Shortcut href="/espace/recherche" icon={Search} title="Recherche interne" text="Chercher dans le périmètre autorisé." />
         <Shortcut href="/espace/reunions" icon={CalendarDays} title="Réunions" text="Convocations et ordres du jour." />
         <Shortcut href="/espace/evenements" icon={Calendar} title="Événements" text="Mariages, funérailles et rendez-vous patrimoniaux." />
         <Shortcut href="/espace/discussions" icon={MessagesSquare} title="Discussions" text="Débattre et voter, voix nominative." />
-        <Shortcut href="/espace/caisse" icon={Wallet} title="Caisse" text="Cotisations et dépenses du comité." />
+        <Shortcut href="/espace/caisse" icon={Wallet} title="Caisse" text="Cotisations, dépenses et rapport de caisse de chaque réunion." />
         <Shortcut href="/espace/heritage" icon={ScrollText} title="Héritage" text="Sources, témoignages, documents et validation du comité." />
         <Shortcut href="/espace/notifications" icon={Bell} title="Notifications" text={`${value.unread} alerte${value.unread > 1 ? "s" : ""} non lue${value.unread > 1 ? "s" : ""}.`} />
       </div>

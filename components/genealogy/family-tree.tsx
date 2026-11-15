@@ -13,22 +13,26 @@ export function FamilyTreeCanvas({
   root,
   selectedId,
   personBasePath,
+  lineageOnly = false,
 }: {
   root: TreeNode;
   selectedId?: string;
   personBasePath: string;
+  lineageOnly?: boolean;
 }) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
-  const stats = useMemo(() => countNodes(root), [root]);
+  const stats = useMemo(() => (lineageOnly ? countLine(root) : countNodes(root)), [lineageOnly, root]);
 
   return (
     <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <p className="min-w-0 text-sm text-muted-foreground">
-          {stats} personne{stats > 1 ? "s" : ""} dans l&apos;arbre visible. Faire défiler pour parcourir. Sur ordinateur, glisser pour déplacer.
+          {lineageOnly
+            ? `${stats} personne${stats > 1 ? "s" : ""} sur cette lignée, du premier ancêtre jusqu'à la personne choisie. Les autres membres restent masqués.`
+            : `${stats} personne${stats > 1 ? "s" : ""} dans l'arbre visible. Faire défiler pour parcourir. Sur ordinateur, glisser pour déplacer.`}
         </p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="icon" onClick={() => setScale((value) => Math.max(0.4, value - 0.1))} aria-label="Zoom arrière">
@@ -75,17 +79,70 @@ export function FamilyTreeCanvas({
           style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
           className="origin-top w-full transition-transform duration-150"
         >
-          <TreeBranch
-            node={root}
-            selectedId={selectedId}
-            personBasePath={personBasePath}
-            expanded={expanded}
-            onToggle={(id) => setExpanded((current) => ({ ...current, [id]: !current[id] }))}
-          />
+          {lineageOnly ? (
+            <AncestorLine root={root} selectedId={selectedId} personBasePath={personBasePath} />
+          ) : (
+            <TreeBranch
+              node={root}
+              selectedId={selectedId}
+              personBasePath={personBasePath}
+              expanded={expanded}
+              onToggle={(id) => setExpanded((current) => ({ ...current, [id]: !current[id] }))}
+            />
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+function AncestorLine({
+  root,
+  selectedId,
+  personBasePath,
+}: {
+  root: TreeNode;
+  selectedId?: string;
+  personBasePath: string;
+}) {
+  const nodes = flattenLine(root);
+
+  return (
+    <div className="mx-auto flex w-full max-w-sm flex-col items-center py-4">
+      {nodes.map((node, index) => {
+        const isApex = index === 0;
+        const isChosen = node.id === selectedId;
+        return (
+          <div key={node.id} className="flex w-full flex-col items-center">
+            {index > 0 ? <div className="h-8 w-px bg-primary/30" /> : null}
+            <PersonNode
+              node={{ ...node, isLineageRoot: false, spouses: [], children: [], hiddenDescendantCount: 0 }}
+              selected={isChosen || isApex}
+              href={`${personBasePath}/${node.id}`}
+              kicker={isApex ? "Premier ancêtre" : isChosen ? "Personne choisie" : undefined}
+              wide
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function flattenLine(node: TreeNode): TreeNode[] {
+  const line = [node];
+  let current = node;
+  const seen = new Set<string>([node.id]);
+  while (current.children[0] && !seen.has(current.children[0].id)) {
+    current = current.children[0];
+    seen.add(current.id);
+    line.push(current);
+  }
+  return line;
+}
+
+function countLine(node: TreeNode): number {
+  return flattenLine(node).length;
 }
 
 function TreeBranch({
@@ -487,11 +544,15 @@ function PersonNode({
   selected,
   href,
   spouse = false,
+  kicker,
+  wide = false,
 }: {
   node: TreeNode;
   selected: boolean;
   href: string;
   spouse?: boolean;
+  kicker?: string;
+  wide?: boolean;
 }) {
   return (
     <Link
@@ -499,13 +560,19 @@ function PersonNode({
       onMouseDown={(event) => event.stopPropagation()}
       className={cn(
         "rounded-xl bg-background px-3 py-3 text-center shadow-sm ring-1 ring-foreground/10 transition-all hover:ring-primary/40",
-        spouse ? "w-[min(10rem,calc(50%-0.25rem))] ring-dashed" : "w-[min(11rem,calc(50%-0.25rem))]",
+        wide
+          ? "w-full max-w-xs"
+          : spouse
+            ? "w-[min(10rem,calc(50%-0.25rem))] ring-dashed"
+            : "w-[min(11rem,calc(50%-0.25rem))]",
         selected && "ring-2 ring-primary",
         node.isLineageRoot && "bg-primary/5",
       )}
     >
-      {node.isLineageRoot ? (
-        <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-primary">Racine de la lignée</p>
+      {kicker || node.isLineageRoot ? (
+        <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-primary">
+          {kicker ?? "Racine de la lignée"}
+        </p>
       ) : null}
       <p className="font-heading text-base leading-tight break-words">{node.displayName}</p>
       {node.otherNames ? <p className="mt-1 text-[11px] text-muted-foreground">{node.otherNames}</p> : null}

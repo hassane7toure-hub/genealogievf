@@ -50,22 +50,71 @@ function childrenByParentMap(people: PersonForTree[]) {
   return childrenByParent;
 }
 
-export function findPaternalApex(people: PersonForTree[], startId: string): string {
+function nextAncestorId(person: PersonForTree | undefined, knownIds: Set<string>): string | null {
+  const fatherLink = person?.childLinks.find((link) => link.parentRole === "FATHER") ?? person?.childLinks[0];
+  if (!fatherLink || !knownIds.has(fatherLink.parentId)) return null;
+  return fatherLink.parentId;
+}
+
+/** Du membre choisi vers le premier ancêtre connu, puis inversé : ancêtre d'abord. */
+export function ancestorChain(people: PersonForTree[], startId: string): string[] {
   const byId = new Map(people.map((person) => [person.id, person]));
-  let currentId = startId;
+  const knownIds = new Set(byId.keys());
+  const ascending: string[] = [];
+  let currentId: string | null = startId;
   const seen = new Set<string>();
 
-  while (byId.has(currentId) && !seen.has(currentId)) {
+  while (currentId && byId.has(currentId) && !seen.has(currentId)) {
     seen.add(currentId);
-    const person = byId.get(currentId);
-    const fatherLink = person?.childLinks.find((link) => link.parentRole === "FATHER") ?? person?.childLinks[0];
-    if (!fatherLink || !byId.has(fatherLink.parentId)) {
-      return currentId;
-    }
-    currentId = fatherLink.parentId;
+    ascending.push(currentId);
+    currentId = nextAncestorId(byId.get(currentId), knownIds);
   }
 
-  return startId;
+  return ascending.reverse();
+}
+
+export function findPaternalApex(people: PersonForTree[], startId: string): string {
+  return ancestorChain(people, startId)[0] ?? startId;
+}
+
+/** Une seule colonne : le premier ancêtre, puis chaque parent direct, jusqu'au membre choisi. */
+export function buildAncestorLine(
+  people: PersonForTree[],
+  focusId: string,
+  lineageRootId?: string,
+): TreeNode | null {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const chain = ancestorChain(people, focusId);
+  if (chain.length === 0 || !byId.has(focusId)) return null;
+
+  const apexId = chain[0];
+  const officialRoot = lineageRootId ?? apexId;
+
+  const toNode = (index: number): TreeNode => {
+    const person = byId.get(chain[index]);
+    if (!person) {
+      throw new Error("Ancêtre absent de la lignée visible.");
+    }
+    const hasChild = index < chain.length - 1;
+
+    return {
+      id: person.id,
+      displayName: personTreeName(person),
+      otherNames: person.otherNames,
+      lifeSpan: personLifeSpan(person),
+      gender: person.gender,
+      branchName: person.familyBranch?.name ?? null,
+      confidentialityLevel: person.confidentialityLevel,
+      isLineageRoot: person.id === apexId || person.id === officialRoot,
+      hiddenDescendantCount: 0,
+      motherId: null,
+      motherName: null,
+      spouses: [],
+      children: hasChild ? [toNode(index + 1)] : [],
+    };
+  };
+
+  return toNode(0);
 }
 
 export function buildDescendantTree(
@@ -135,13 +184,18 @@ export function prepareVisibleTree(
 ) {
   const requested = requestedPersonId?.trim() || null;
   if (requested && !people.some((person) => person.id === requested)) {
-    return { tree: null, detached: [], focusedId: null, startId: null, unknown: true as const };
+    return { tree: null, detached: [], focusedId: null, startId: null, unknown: true as const, lineageOnly: false as const };
   }
   const focusedId = requested;
-  const startId = focusedId ?? (lineageRootId ? findPaternalApex(people, lineageRootId) : null);
+  if (focusedId) {
+    const tree = buildAncestorLine(people, focusedId, lineageRootId ?? undefined);
+    return { tree, detached: [], focusedId, startId: focusedId, unknown: false as const, lineageOnly: true as const };
+  }
+
+  const startId = lineageRootId ? findPaternalApex(people, lineageRootId) : null;
   const tree = startId ? buildDescendantTree(people, startId, lineageRootId ?? startId) : null;
-  const detached = focusedId ? [] : unattachedPeople(people, startId);
-  return { tree, detached, focusedId, startId, unknown: false as const };
+  const detached = unattachedPeople(people, startId);
+  return { tree, detached, focusedId, startId, unknown: false as const, lineageOnly: false as const };
 }
 
 export function unattachedPeople(people: PersonForTree[], treeRootId: string | null): PersonForTree[] {

@@ -69,6 +69,14 @@ export function canManageCommittee(actor: Actor): boolean {
   return role === "COMMITTEE_MEMBER" || role === "ADMIN";
 }
 
+export function canAdminister(actor: Actor): boolean {
+  return actor.user?.role === "ADMIN";
+}
+
+export function canRevisePerson(actor: Actor): boolean {
+  return canAccessLevel(actor, "C3");
+}
+
 export function roleLabel(role: AppRole): string {
   switch (role) {
     case "ADMIN":

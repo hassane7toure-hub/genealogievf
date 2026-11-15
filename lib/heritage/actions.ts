@@ -1,13 +1,16 @@
 "use server";
 
+import { del, head } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { HeritageTarget, ValidationStatus } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
-import { canManageCommittee, canWriteGenealogy } from "@/lib/authorization";
+import { canAccessLevel, canManageCommittee, canWriteGenealogy } from "@/lib/authorization";
 import { writeAuditLog } from "@/lib/audit";
 import { requirePrisma } from "@/lib/db";
-import { loadHeritageTarget } from "@/lib/heritage/queries";
+import { FILE_MAX_BYTES, IMAGE_MAX_BYTES, isStoredFile, resolveSubmittedFile } from "@/lib/heritage/files";
+import { decidePersonRevision } from "@/lib/genealogy/proposal";
+import { loadHeritageTarget, nextMeetingReportReference } from "@/lib/heritage/queries";
 
 export type HeritageFormState = { error?: string } | null;
 
@@ -21,6 +24,27 @@ const optionalUrl = z
 function optionalText(value: FormDataEntryValue | null) {
   const text = String(value ?? "").trim();
   return text || undefined;
+}
+
+async function readFile(formData: FormData, pathName: string, externalName: string, userId: string) {
+  const submitted = resolveSubmittedFile({
+    userId,
+    path: optionalText(formData.get(pathName)) ?? "",
+    mime: optionalText(formData.get(`${pathName}Mime`)) ?? "",
+    size: Number(formData.get(`${pathName}Size`) || 0),
+    external: optionalText(formData.get(externalName)) ?? "",
+  });
+  if ("error" in submitted || !submitted.url || !isStoredFile(submitted.url)) return submitted;
+  try {
+    const meta = await head(submitted.url);
+    if (meta.size > FILE_MAX_BYTES || (meta.contentType.startsWith("image/") && meta.size > IMAGE_MAX_BYTES)) {
+      await del(submitted.url);
+      return { error: "Ce fichier dépasse la taille autorisée." };
+    }
+    return { url: submitted.url, mimeType: meta.contentType, byteSize: meta.size };
+  } catch {
+    return { error: "Le fichier envoyé est introuvable." };
+  }
 }
 
 async function requireWriter() {
@@ -45,6 +69,7 @@ function revalidateHeritage() {
   revalidatePath("/espace/heritage/documents");
   revalidatePath("/espace/heritage/validation");
   revalidatePath("/espace");
+  revalidatePath("/espace/reunions");
   revalidatePath("/histoire");
 }
 
@@ -69,6 +94,7 @@ async function setTargetStatus(
     });
     return;
   }
+  if (target === "PERSON") return;
   await prisma.historicalDocument.update({ where: { id: targetId }, data: { validationStatus: status } });
 }
 
@@ -153,8 +179,6 @@ const testimonySchema = z.object({
   historicalPeriod: z.string().trim().max(80).optional(),
   summary: z.string().trim().max(4000).optional(),
   transcript: z.string().trim().max(20000).optional(),
-  audioUrl: optionalUrl,
-  videoUrl: optionalUrl,
   personId: z.string().optional(),
   stage: z.enum(["RAW", "TRANSCRIBED", "REVIEWED"]),
   confidentialityLevel: levels,
@@ -175,14 +199,16 @@ export async function createTestimonyAction(
     historicalPeriod: optionalText(formData.get("historicalPeriod")),
     summary: optionalText(formData.get("summary")),
     transcript: optionalText(formData.get("transcript")),
-    audioUrl: optionalText(formData.get("audioUrl")) ?? "",
-    videoUrl: optionalText(formData.get("videoUrl")) ?? "",
     personId: optionalText(formData.get("personId")),
     stage: formData.get("stage") || "RAW",
     confidentialityLevel: formData.get("confidentialityLevel") || "C1",
     confidenceLevel: formData.get("confidenceLevel") || "LOW",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Données invalides." };
+  const audio = await readFile(formData, "audioPath", "audioUrl", gate.actor.user!.id);
+  const video = await readFile(formData, "videoPath", "videoUrl", gate.actor.user!.id);
+  if ("error" in audio) return { error: audio.error };
+  if ("error" in video) return { error: video.error };
 
   const prisma = requirePrisma();
   const testimony = await prisma.oralTestimony.create({
@@ -193,8 +219,8 @@ export async function createTestimonyAction(
       historicalPeriod: parsed.data.historicalPeriod,
       summary: parsed.data.summary,
       transcript: parsed.data.transcript,
-      audioUrl: parsed.data.audioUrl || null,
-      videoUrl: parsed.data.videoUrl || null,
+      audioUrl: audio.url,
+      videoUrl: video.url,
       stage: parsed.data.stage,
       confidentialityLevel: parsed.data.confidentialityLevel,
       confidenceLevel: parsed.data.confidenceLevel,
@@ -206,23 +232,27 @@ export async function createTestimonyAction(
     },
   });
 
-  if (parsed.data.audioUrl) {
+  if (audio.url) {
     await prisma.heritageMedia.create({
       data: {
         title: `${testimony.title} — audio`,
         kind: "AUDIO",
-        url: parsed.data.audioUrl,
+        url: audio.url,
+        mimeType: audio.mimeType,
+        byteSize: audio.byteSize,
         confidentialityLevel: testimony.confidentialityLevel,
         testimonyId: testimony.id,
       },
     });
   }
-  if (parsed.data.videoUrl) {
+  if (video.url) {
     await prisma.heritageMedia.create({
       data: {
         title: `${testimony.title} — vidéo`,
         kind: "VIDEO",
-        url: parsed.data.videoUrl,
+        url: video.url,
+        mimeType: video.mimeType,
+        byteSize: video.byteSize,
         confidentialityLevel: testimony.confidentialityLevel,
         testimonyId: testimony.id,
       },
@@ -247,7 +277,6 @@ const documentSchema = z.object({
   authorName: z.string().trim().max(160).optional(),
   archiveLocation: z.string().trim().max(180).optional(),
   historicalPeriod: z.string().trim().max(80).optional(),
-  fileUrl: optionalUrl,
   personId: z.string().optional(),
   kind: z.enum([
     "HISTORICAL",
@@ -279,13 +308,14 @@ export async function createDocumentAction(
     authorName: optionalText(formData.get("authorName")),
     archiveLocation: optionalText(formData.get("archiveLocation")),
     historicalPeriod: optionalText(formData.get("historicalPeriod")),
-    fileUrl: optionalText(formData.get("fileUrl")) ?? "",
     personId: optionalText(formData.get("personId")),
     kind: formData.get("kind") || "OTHER",
     confidentialityLevel: formData.get("confidentialityLevel") || "C1",
     confidenceLevel: formData.get("confidenceLevel") || "MEDIUM",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Données invalides." };
+  const file = await readFile(formData, "filePath", "fileUrl", gate.actor.user!.id);
+  if ("error" in file) return { error: file.error };
 
   const prisma = requirePrisma();
   const document = await prisma.historicalDocument.create({
@@ -296,7 +326,7 @@ export async function createDocumentAction(
       authorName: parsed.data.authorName,
       archiveLocation: parsed.data.archiveLocation,
       historicalPeriod: parsed.data.historicalPeriod,
-      fileUrl: parsed.data.fileUrl || null,
+      fileUrl: file.url,
       kind: parsed.data.kind,
       confidentialityLevel: parsed.data.confidentialityLevel,
       confidenceLevel: parsed.data.confidenceLevel,
@@ -308,12 +338,14 @@ export async function createDocumentAction(
     },
   });
 
-  if (parsed.data.fileUrl) {
+  if (file.url) {
     await prisma.heritageMedia.create({
       data: {
         title: document.title,
         kind: parsed.data.kind === "PHOTO" ? "PHOTO" : "DOCUMENT",
-        url: parsed.data.fileUrl,
+        url: file.url,
+        mimeType: file.mimeType,
+        byteSize: file.byteSize,
         confidentialityLevel: document.confidentialityLevel,
         documentId: document.id,
       },
@@ -383,8 +415,7 @@ const reportSchema = z.object({
   membersText: z.string().trim().min(2).max(2000),
   decision: z.string().trim().min(2).max(4000),
   signatureNote: z.string().trim().max(1000).optional(),
-  fileUrl: optionalUrl,
-  published: z.boolean(),
+  meetingId: z.string().optional(),
 });
 
 export async function createMeetingReportAction(
@@ -400,15 +431,27 @@ export async function createMeetingReportAction(
     membersText: formData.get("membersText"),
     decision: formData.get("decision"),
     signatureNote: optionalText(formData.get("signatureNote")),
-    fileUrl: optionalText(formData.get("fileUrl")) ?? "",
-    published: formData.get("published") === "on",
+    meetingId: optionalText(formData.get("meetingId")),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Données invalides." };
+  const file = await readFile(formData, "filePath", "fileUrl", gate.actor.user!.id);
+  if ("error" in file) return { error: file.error };
 
   const meetingDate = new Date(parsed.data.meetingDate);
   if (Number.isNaN(meetingDate.getTime())) return { error: "La date du procès-verbal est invalide." };
 
   const prisma = requirePrisma();
+  if (parsed.data.meetingId) {
+    const meeting = await prisma.meeting.findUnique({
+      where: { id: parsed.data.meetingId },
+      select: { id: true, confidentialityLevel: true },
+    });
+    if (!meeting || !canAccessLevel(gate.actor, meeting.confidentialityLevel)) {
+      return { error: "La réunion à référencer est introuvable." };
+    }
+  }
+
+  const reference = await nextMeetingReportReference(meetingDate);
   const report = await prisma.meetingReport.create({
     data: {
       title: parsed.data.title,
@@ -416,9 +459,13 @@ export async function createMeetingReportAction(
       membersText: parsed.data.membersText,
       decision: parsed.data.decision,
       signatureNote: parsed.data.signatureNote,
-      fileUrl: parsed.data.fileUrl || null,
-      published: parsed.data.published,
-      confidentialityLevel: parsed.data.published ? "C0" : "C1",
+      fileUrl: file.url,
+      mimeType: file.mimeType,
+      byteSize: file.byteSize,
+      reference,
+      meetingId: parsed.data.meetingId,
+      published: true,
+      confidentialityLevel: "C1",
       authorUserId: gate.actor.user!.id,
     },
   });
@@ -427,7 +474,7 @@ export async function createMeetingReportAction(
     action: "CREATE",
     entityType: "MeetingReport",
     entityId: report.id,
-    newValue: { title: report.title, published: report.published },
+    newValue: { title: report.title, reference, confidentialityLevel: "C1" },
   });
   revalidateHeritage();
   return null;
@@ -467,6 +514,19 @@ export async function decideValidationAction(
   if (parsed.data.kind === "APPROVED") {
     const report = await prisma.meetingReport.findUnique({ where: { id: parsed.data.meetingReportId } });
     if (!report) return { error: "Le procès-verbal est introuvable." };
+  }
+
+  if (request.target === "PERSON") {
+    const result = await decidePersonRevision({
+      actorUserId: gate.actor.user!.id,
+      requestId: request.id,
+      kind: parsed.data.kind,
+      notes: parsed.data.notes,
+      meetingReportId: parsed.data.meetingReportId,
+    });
+    if (result.error) return { error: result.error };
+    revalidateHeritage();
+    return null;
   }
 
   const nextStatus: ValidationStatus =
