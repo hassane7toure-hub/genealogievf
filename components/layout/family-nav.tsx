@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText } from "lucide-react";
+import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/espace", label: "Tableau de bord", icon: LayoutDashboard },
+  { href: "/espace/administration", label: "Administration", icon: Shield, adminOnly: true },
   { href: "/espace/personnes", label: "Personnes", icon: Users },
   { href: "/espace/arbre", label: "Arbre", icon: Trees },
   { href: "/espace/reunions", label: "Réunions", icon: CalendarDays },
@@ -24,13 +25,20 @@ function isActive(href: string, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function FamilyNavLinks({ variant }: { variant: "sidebar" | "scroll" }) {
+export function FamilyNavLinks({
+  variant,
+  includeAdmin = false,
+}: {
+  variant: "sidebar" | "scroll";
+  includeAdmin?: boolean;
+}) {
   const pathname = usePathname();
+  const visibleLinks = links.filter((link) => !("adminOnly" in link && link.adminOnly) || includeAdmin);
 
   if (variant === "scroll") {
     return (
       <nav className="flex gap-2 overflow-x-auto px-3 pb-3" aria-label="Espace authentifié">
-        {links.map((link) => {
+        {visibleLinks.map((link) => {
           const active = isActive(link.href, pathname);
           return (
             <Link
@@ -53,7 +61,7 @@ export function FamilyNavLinks({ variant }: { variant: "sidebar" | "scroll" }) {
 
   return (
     <nav className="mt-6 grid gap-1" aria-label="Espace authentifié">
-      {links.map((link) => {
+      {visibleLinks.map((link) => {
         const active = isActive(link.href, pathname);
         return (
           <Link

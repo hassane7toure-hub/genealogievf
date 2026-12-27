@@ -133,12 +133,12 @@ def build() -> None:
         align=WD_ALIGN_PARAGRAPH.CENTER,
         space_after=16,
     )
-    add_para(doc, f"Version 2.0  ·  {date.today().strftime('%d/%m/%Y')}  ·  https://genealogievf.vercel.app  ·  formation locale http://localhost:3000", size=10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=18)
+    add_para(doc, f"Version 2.2  ·  {date.today().strftime('%d/%m/%Y')}  ·  https://genealogievf.vercel.app  ·  formation locale http://localhost:3000", size=10, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=18)
 
     add_heading_custom(doc, "1. Objet du document", 1)
     add_para(
         doc,
-        "Ce document comporte deux modules. Le module utilisateur explique comment un visiteur, un invité, un membre ou un descendant consulte l’arbre à partir d’une personne, ajoute une fiche, lie un conjoint et dépose une source, un témoignage ou un document. Le module administrateur explique comment le comité et l’administration promeuvent un profil, tranchent une validation avec un procès-verbal, publient une pièce publique et tiennent la caisse. Les libellés et les adresses correspondent à l’application actuelle.",
+        "Ce document comporte deux modules. Le module utilisateur explique comment un visiteur, un invité, un membre ou un descendant consulte l’arbre à partir d’une personne, ajoute une fiche, lie un conjoint et dépose une source, un témoignage ou un document, fichier compris. Le module administrateur explique comment le comité et l’administration promeuvent un profil, tranchent une validation avec un procès-verbal joint en fichier, publient une pièce publique et tiennent la caisse. Les libellés et les adresses correspondent à l’application actuelle.",
     )
     add_note(
         doc,
@@ -167,6 +167,7 @@ def build() -> None:
             ["Événements", "http://localhost:3000/espace/evenements", "Membre reconnu (C1)"],
             ["Discussions", "http://localhost:3000/espace/discussions", "Membre reconnu (C1)"],
             ["Caisse", "http://localhost:3000/espace/caisse", "Comité et administration"],
+            ["Administration", "http://localhost:3000/espace/administration", "Administration seulement"],
             ["Notifications", "http://localhost:3000/espace/notifications", "Compte connecté"],
             ["Héritage — sources", "http://localhost:3000/espace/heritage", "Membre reconnu (C1)"],
             ["Témoignages", "http://localhost:3000/espace/heritage/temoignages", "Membre reconnu (C1)"],
@@ -223,7 +224,7 @@ def build() -> None:
                 "Administration",
                 "ADMIN",
                 "Jusqu’à C3.",
-                "Comme le comité. En plus : promouvoir les rôles (Prisma Studio ou variable d’amorçage).",
+                "Comme le comité. En plus : modifier une fiche, promouvoir les rôles et rattacher un compte (page Administration).",
             ],
         ],
     )
@@ -307,10 +308,10 @@ def build() -> None:
         doc,
         [
             "La personne s’inscrit et se connecte une première fois (cela crée la ligne User dans PostgreSQL).",
-            "Un administrateur ouvre Prisma Studio : dans un terminal, à la racine du projet, lancer npm run db:studio, puis ouvrir http://localhost:5555.",
-            "Ouvrir le modèle User, trouver la ligne par e-mail.",
-            "Modifier le champ role (GUEST, FAMILY_MEMBER, COMMITTEE_MEMBER ou ADMIN) et, si besoin, genealogicalStatus (UNLINKED, FAMILY_MEMBER ou DIRECT_DESCENDANT).",
-            "Enregistrer. La personne se déconnecte puis se reconnecte, ou recharge /espace : le tableau de bord affiche le nouveau rôle et l’accès maximal (C0, C1, C2 ou C3).",
+            "Un administrateur ouvre Espace famille → Administration (/espace/administration). Le menu n’apparaît que pour le rôle ADMIN.",
+            "Choisir le compte, le rôle (Invité, Membre de la Grande Famille, Comité restreint ou Administration) et le statut généalogique (Non rattaché, Membre de la lignée ou Descendant direct).",
+            "Pour rattacher le compte à une fiche, choisir cette fiche dans « Fiche liée ». « Non rattachée » retire le lien. Une fiche ne peut être liée qu’à un seul compte.",
+            "Cliquer « Enregistrer le compte ». La personne recharge /espace : le tableau de bord affiche le nouveau rôle et l’accès maximal (C0, C1, C2 ou C3).",
         ],
     )
     add_para(
@@ -411,9 +412,9 @@ def build() -> None:
         doc,
         [
             "Demander à la personne de s’inscrire elle-même (§ 5) avec son véritable e-mail familial.",
-            "Vérifier qu’elle apparaît dans Prisma Studio, modèle User, après sa première visite de /espace.",
-            "Attribuer le rôle et le statut généalogique (§ 4.1).",
-            "Si la personne correspond à une fiche déjà présente (par ex. une personne de l’import), ne pas créer de doublon : le rattachement User.personId se fera lorsque l’écran de liaison sera disponible. En attendant, noter l’e-mail et l’identifiant de la fiche Personne (per-00xx ou person-…).",
+            "Vérifier qu’elle apparaît dans Administration après sa première visite de /espace.",
+            "Attribuer le rôle, le statut généalogique et, si décidé, la fiche liée (§ 4.1).",
+            "Si la personne correspond à une fiche déjà présente (par ex. une personne de l’import), ne pas créer de doublon : choisir cette fiche dans « Fiche liée ».",
         ],
     )
     add_heading_custom(doc, "7.2 Depuis le tableau de bord Clerk (administrateur technique)", 2)
@@ -424,7 +425,7 @@ def build() -> None:
             "Aller dans Users puis Create user.",
             "Saisir l’e-mail et un mot de passe temporaire, puis le communiquer à la personne par un canal sûr.",
             "Lui demander de se connecter une fois sur /sign-in pour créer la ligne User locale.",
-            "Promouvoir le rôle dans Prisma Studio comme au § 4.1.",
+            "Promouvoir le rôle dans Administration, comme au § 4.1.",
         ],
     )
     add_heading_custom(doc, "7.3 Exemple — ajouter un utilisateur comité", 2)
@@ -433,7 +434,7 @@ def build() -> None:
         [
             "Inscription : comite.exemple@toure-heritage.test / Heritage2026!Comite.",
             "Première connexion sur /espace : le rôle affiché est Invité.",
-            "Dans Prisma Studio, User : role = COMMITTEE_MEMBER, genealogicalStatus = FAMILY_MEMBER.",
+            "Dans Administration : rôle Comité restreint, statut Membre de la lignée, puis « Enregistrer le compte ».",
             "Reconnexion : le bandeau affiche « Comité restreint » et « Accès C3 ».",
             "La personne peut ouvrir /espace/personnes/nouvelle et créer une fiche C3 si nécessaire.",
         ],
@@ -523,7 +524,7 @@ def build() -> None:
         [
             "Se connecter en membre famille ou admin (ex. famille.exemple@toure-heritage.test).",
             "Aller dans Personnes et rechercher si « Massé Mamadi TOURE » existe déjà (fiche per-0024 importée de SRC-002, niveau C1). Si oui, ne pas recréer : ouvrir la fiche existante.",
-            "Si la fiche existe déjà mais n’a pas Samory comme père : la modification du lien parent n’a pas encore d’écran dédié (voir § 10). Ne pas créer une seconde fiche.",
+            "Si la fiche existe déjà mais n’a pas Samory comme père : l’administration ouvre « Modifier la fiche » (§ 10.3) et choisit le père. Ne pas créer une seconde fiche.",
             "Si l’on crée un nouvel enfant encore absent : /espace/personnes/nouvelle.",
             "Prénom : Massé Mamadi. Nom : TOURE. Genre : Masculin. Branche : Lignée de Lanfia. Confidentialité : C1. Confiance : Faible ou Moyenne.",
             "Père : Samory TOURÉ (Almamy Samory TOURE). Mère : Non documenté (sauf source explicite).",
@@ -552,7 +553,7 @@ def build() -> None:
     add_heading_custom(doc, "10.1 Ce que le site permet aujourd’hui", 2)
     add_para(
         doc,
-        "La fiche personne reste en lecture pour l’identité, la biographie et les liens déjà enregistrés : il n’y a pas de bouton « Modifier la fiche ». Depuis la fiche interne, un rôle d’écriture peut ajouter un conjoint (« Lier le conjoint » ou « Créer une nouvelle fiche et la lier »). Une source, un témoignage ou un document se dépose dans Héritage, pas en réécrivant la fiche. La correction d’un père, d’une mère ou d’un texte déjà publié reste dans Prisma Studio.",
+        "Depuis la fiche interne, l’administration voit le bouton « Modifier la fiche ». Un membre peut ajouter un conjoint (« Lier le conjoint » ou « Créer une nouvelle fiche et la lier »), mais il ne corrige pas une fiche déjà créée. Une source, un témoignage ou un document se dépose dans Héritage, pas en réécrivant la fiche.",
     )
     add_heading_custom(doc, "10.2 Modifier son propre compte (identité de connexion)", 2)
     add_steps(
@@ -564,40 +565,39 @@ def build() -> None:
             "Enregistrer. L’application resynchronise e-mail, prénom et nom dans la table User à la prochaine requête authentifiée.",
         ],
     )
-    add_heading_custom(doc, "10.3 Modifier une fiche généalogique existante (procédure actuelle)", 2)
-    add_para(doc, "En attendant l’écran d’édition, la correction se fait dans Prisma Studio, par un administrateur :")
+    add_heading_custom(doc, "10.3 Modifier une fiche généalogique existante", 2)
+    add_para(doc, "Réservé à l’administration. Le bouton n’apparaît pas pour un membre, un invité ou le comité.")
     add_steps(
         doc,
         [
-            "À la racine du projet, lancer npm run db:studio.",
-            "Ouvrir http://localhost:5555.",
-            "Modèle Person : rechercher par firstName / lastName ou par id (person-lanfia-toure, per-0002, etc.).",
-            "Corriger uniquement ce que la source autorise : orthographe, dates texte, lieu, biographie, confidentialityLevel, confidenceLevel, validationStatus.",
+            "Ouvrir la fiche interne : /espace/personnes/[identifiant].",
+            "Cliquer « Modifier la fiche ».",
+            "Corriger uniquement ce que la source autorise : prénom, nom, autres noms, genre, dates texte, lieux, occupation, résidence, biographie, branche, confidentialité et confiance.",
+            "Père et mère : choisir une fiche, ou « Non documenté » pour retirer le lien. Le site refuse une boucle (la personne, ou l’un de ses descendants, ne peut pas devenir son parent).",
+            "Si le nom change et qu’une autre fiche le porte déjà, l’avertissement d’homonymie s’affiche. Ne pas confirmer s’il s’agit de la même personne.",
             "Ne pas fusionner deux lignes pour « faire plus propre » (Lanfia ≠ Lankafia).",
-            "Pour changer un père ou une mère : modèle ParentChild. Créer une ligne (parentId, childId, parentRole FATHER ou MOTHER) ou supprimer un lien erroné. Unique : un seul père et une seule mère par type de rôle.",
-            "Pour un conjoint : modèle SpouseRelationship. L’identifiant personIdA doit être inférieur (ordre alphabétique) à personIdB.",
-            "Pour une nouvelle source, préférer l’écran Héritage (§ 14). Prisma Studio (Source puis PersonSource) ne sert qu’à corriger une source déjà enregistrée.",
-            "Recharger la fiche sur le site pour contrôler le résultat.",
+            "C0 rend la fiche visible sans compte. Le défaut familial reste C1.",
+            "Cliquer « Enregistrer les modifications ». Le journal d’audit conserve l’ancienne et la nouvelle valeur.",
+            "Recharger la fiche et, si besoin, l’arbre depuis cette personne.",
         ],
     )
     add_heading_custom(doc, "10.4 Exemple — corriger le lieu de naissance de Samory", 2)
     add_steps(
         doc,
         [
-            "Prisma Studio → Person → id person-almamy-samory-toure.",
-            "Champ birthPlace : déjà « Manyambaladugu ». Si une source plus précise arrive, remplacer le texte et noter la source dans PersonSource.",
-            "Ne pas inventer une date exacte à la place de « vers 1830 » (birthDateText).",
-            "Recharger http://localhost:3000/genealogie/person-almamy-samory-toure : le bandeau affiche « vers 1830 — 1900 ».",
+            "Ouvrir la fiche interne de Samory, puis « Modifier la fiche ».",
+            "Lieu de naissance : déjà « Manyambaladugu ». Si une source plus précise arrive, remplacer le texte. La source elle-même se dépose dans Héritage.",
+            "Ne pas inventer une date exacte à la place de « vers 1830 ».",
+            "Enregistrer, puis recharger http://localhost:3000/genealogie/person-almamy-samory-toure : le bandeau affiche « vers 1830 — 1900 » tant que la fiche reste publique.",
         ],
     )
     add_heading_custom(doc, "10.5 Exemple — retirer un enfant rattaché par erreur à Lanfia", 2)
     add_steps(
         doc,
         [
-            "Prisma Studio → ParentChild.",
-            "Filtrer childId = identifiant de la personne (ex. per-0024).",
-            "Supprimer uniquement le lien dont parentId = person-lanfia-toure si le comité décide que la source « Enfant de Kemo Lanfia » ne suffit pas.",
-            "La fiche personne demeure ; elle passe dans les non rattachés de l’arbre. Aucune autre fiche n’est détruite (suppression en cascade seulement si l’on efface la Personne elle-même).",
+            "Ouvrir la fiche de l’enfant (ex. per-0024), puis « Modifier la fiche ».",
+            "Si le père affiché est Lanfia et que le comité juge la source insuffisante, choisir « Non documenté » pour le père.",
+            "Enregistrer. La fiche personne demeure. Dans « Lignée complète », elle passe parmi les personnes sans lien vers la racine. Aucune fiche n’est supprimée.",
         ],
     )
 
@@ -656,9 +656,14 @@ def build() -> None:
         doc,
         [
             "Menu Héritage. Onglets : Sources, Témoignages, Documents, Validation.",
-            "Source : titre, type, auteur, adresse, personne liée, description, confidentialité et confiance, puis « Enregistrer le brouillon ».",
-            "Témoignage : titre, personne qui témoigne, lieu, période, étape du recueil (brut, transcrit ou relu), résumé, transcription, audio ou vidéo. La confiance de départ est faible.",
-            "Document : nature, date indiquée, auteur, lieu de conservation, fichier, personne liée.",
+            "Source : titre, type, auteur, adresse https, personne liée, description, confidentialité et confiance, puis « Enregistrer le brouillon ». Une source ne reçoit pas de fichier : c’est en général une page déjà en ligne.",
+            "Témoignage : titre, personne qui témoigne, lieu, période, étape du recueil (brut, transcrit ou relu), résumé, transcription. La confiance de départ est faible.",
+            "Audio du témoignage : champ « Fichier audio », formats MP3, M4A, WAV, OGG ou WebM, 25 Mo maximum. Sinon, coller une adresse https dans « Ou une adresse audio déjà en ligne ».",
+            "Vidéo du témoignage : champ « Fichier vidéo », formats MP4 ou WebM, 25 Mo maximum. Sinon, « Ou une adresse vidéo déjà en ligne ».",
+            "Document : nature, date indiquée, auteur, lieu de conservation, personne liée. Champ « Fichier » : PDF jusqu’à 25 Mo, ou photo JPEG, PNG ou WebP jusqu’à 10 Mo. Sinon, « Ou une adresse déjà en ligne ».",
+            "Attendre que le nom du fichier remplace le message « Envoi… » avant de cliquer « Enregistrer le brouillon ». Si un message d’erreur s’affiche, le type ou la taille n’est pas accepté : le brouillon n’est pas encore lié au fichier.",
+            "Le fichier va dans un dépôt privé. La base ne garde que sa référence, son type et sa taille. Le forfait gratuit conserve 1 Go au total. Au-delà, l’accès aux fichiers est suspendu jusqu’au mois suivant, sans facture supplémentaire.",
+            "Sur la carte, une photo s’affiche et se rouvre avec « Ouvrir l’image ». Un PDF, un audio ou une vidéo s’ouvre par son titre. Le site revérifie la confidentialité à chaque ouverture. Une pièce C1, C2 ou C3 reste invisible pour qui n’a pas le niveau, même si l’adresse est connue.",
             "Choisir C0 seulement si la pièce pourra être publique après validation. Le défaut est C1, Grande Famille.",
             "Sur la carte du brouillon, ou après un rejet, cliquer « Soumettre au comité ».",
         ],
@@ -669,6 +674,7 @@ def build() -> None:
         doc,
         ["Contrôle", "Question à se poser"],
         [
+            ["Fichier", "Le type et la taille sont-ils acceptés, et le nom du fichier s’affiche-t-il avant l’enregistrement ?"],
             ["Source", "Ai-je indiqué d’où vient l’information (SRC-001, témoignage, archive) ?"],
             ["Témoignage", "Ai-je laissé le récit en brouillon, sans le présenter comme un fait ?"],
             ["Homonyme", "Ai-je ouvert les fiches existantes avant d’en créer une autre ?"],
@@ -683,17 +689,18 @@ def build() -> None:
     add_heading_custom(doc, "16. Module administrateur — promouvoir un profil", 1)
     add_para(
         doc,
-        "Il n’existe pas d’écran « Créer un utilisateur » ni « Changer le rôle » dans l’espace famille. L’administration technique passe par Clerk pour le compte, puis par Prisma Studio pour le rôle. La procédure détaillée est au § 4.1 et au § 7.",
+        "Le compte se crée toujours par Clerk (§ 5 ou § 7.2). Le rôle, le statut et le rattachement à une fiche se règlent ensuite dans Administration. La procédure détaillée est au § 4.1 et au § 7.",
     )
     add_steps(
         doc,
         [
             "Faire inscrire la personne (§ 5) ou la créer dans le tableau de bord Clerk (§ 7.2).",
-            "Après sa première visite de /espace, ouvrir Prisma Studio (npm run db:studio, http://localhost:5555), modèle User.",
-            "Attribuer role et genealogicalStatus. Exemple comité : COMMITTEE_MEMBER et FAMILY_MEMBER.",
-            "Demander une reconnexion. Le tableau de bord doit afficher le nouveau rôle et l’accès C1, C2 ou C3.",
-            "Le premier administrateur peut être promu par BOOTSTRAP_ADMIN_CLERK_USER_ID tant que son rôle est encore GUEST.",
-            "Ne pas lier User.personId à la main sans décision : l’écran de rattachement compte–fiche n’existe pas encore. Noter l’e-mail et l’identifiant de la fiche.",
+            "Après sa première visite de /espace, ouvrir Administration.",
+            "Attribuer le rôle et le statut. Exemple comité : Comité restreint et Membre de la lignée.",
+            "Choisir la fiche dans « Fiche liée » si la décision de rattachement est prise. Sinon laisser « Non rattachée ».",
+            "Cliquer « Enregistrer le compte ». L’administrateur ne peut pas retirer son propre rôle d’administration.",
+            "Demander un rechargement de /espace. Le tableau de bord doit afficher le nouveau rôle et l’accès C1, C2 ou C3.",
+            "Le premier administrateur peut encore être promu par BOOTSTRAP_ADMIN_CLERK_USER_ID tant que son rôle est GUEST.",
         ],
     )
 
@@ -705,7 +712,9 @@ def build() -> None:
         [
             "Ouvrir Héritage → Validation.",
             "Dans « Rédiger un procès-verbal », saisir le titre, la date, les membres présents, la décision et la mention de signature.",
-            "Joindre l’adresse du fichier si le PV numérisé existe.",
+            "Joindre le scan dans « Fichier du procès-verbal » : PDF jusqu’à 25 Mo, ou photo JPEG, PNG ou WebP jusqu’à 10 Mo. Attendre que le nom du fichier remplace « Envoi… ».",
+            "Si le procès-verbal est déjà en ligne, coller l’adresse https dans « Ou une adresse déjà en ligne ». Seul le comité ou l’administration peut envoyer ce fichier.",
+            "Le fichier reste dans le dépôt privé. Seuls les profils autorisés à lire son niveau peuvent l’ouvrir, depuis la page Validation.",
             "Cocher « Publier ce procès-verbal » seulement s’il peut être public : il passe alors en C0. Sinon il reste interne (C1).",
             "Cliquer « Enregistrer le procès-verbal ».",
         ],
@@ -728,7 +737,7 @@ def build() -> None:
             "La publication n’est proposée que si la pièce est déjà approuvée et de niveau C0.",
             "Cliquer « Publier sur la page Histoire ».",
             "Ouvrir /histoire sans être connecté : la source, le témoignage, le document ou le procès-verbal public doit apparaître. Un témoignage publié reste présenté comme un témoignage.",
-            "Une pièce C1, C2 ou C3 approuvée reste dans l’espace famille. Elle ne va pas sur Histoire.",
+            "Le fichier publié s’ouvre depuis Histoire, toujours par le site. Une pièce C1, C2 ou C3 approuvée reste dans l’espace famille. Elle ne va pas sur Histoire, et son fichier ne devient pas téléchargeable par un visiteur.",
         ],
     )
     add_note(
@@ -752,7 +761,7 @@ def build() -> None:
     add_heading_custom(doc, "19. Ce que l’écran ne fait pas encore", 1)
     add_para(
         doc,
-        "Le site permet l’inscription, la connexion, la consultation filtrée, l’arbre à partir d’une personne choisie, la création d’une fiche avec père et mère, le conjoint, la vie de famille, le vote nominatif, le dépôt d’héritage, la validation par le comité et la publication C0. Il ne permet pas encore, à l’écran, de modifier une fiche déjà créée, de changer un rôle, ni de lier un compte à une fiche Personne. Ces trois opérations restent celles des § 7, 10 et 16.",
+        "Le site permet l’inscription, la connexion, la consultation filtrée, l’arbre à partir d’une personne choisie, la création d’une fiche avec père et mère, le conjoint, la vie de famille, le vote nominatif, le dépôt d’héritage avec fichier, la validation par le comité et la publication C0. L’administration peut en plus modifier une fiche (§ 10.3), changer un rôle, un statut, et lier un compte à une fiche (§ 16). Il ne permet pas encore, à l’écran, de supprimer une fiche, de retirer un conjoint, ni de modifier une réunion, un vote ou une écriture de caisse déjà enregistrés.",
     )
     add_para(
         doc,

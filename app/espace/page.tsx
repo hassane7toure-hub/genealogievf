@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText } from "lucide-react";
+import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SetupBanner } from "@/components/heritage/setup-banner";
 import { getActor } from "@/lib/auth";
-import { genealogicalStatusLabel, maxConfidentialityFor, roleLabel } from "@/lib/authorization";
+import { canAdminister, genealogicalStatusLabel, maxConfidentialityFor, roleLabel } from "@/lib/authorization";
 import { listVisiblePeople } from "@/lib/genealogy/queries";
 import { loadGenealogy } from "@/lib/genealogy/safe";
 import { isDatabaseConfigured } from "@/lib/env";
@@ -69,6 +69,9 @@ export default async function DashboardPage() {
         </Card>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {canAdminister(actor) ? (
+          <Shortcut href="/espace/administration" icon={ShieldCheck} title="Administration" text="Modifier un rôle, un statut, ou lier un compte à une fiche." />
+        ) : null}
         <Shortcut href="/espace/personnes" icon={Users} title="Personnes" text="Consulter et, si vous y êtes autorisé, ajouter une fiche." />
         <Shortcut href="/espace/arbre" icon={Trees} title="Arbre" text="Choisir une personne et afficher sa lignée jusqu'au premier ancêtre." />
         <Shortcut href="/espace/recherche" icon={Search} title="Recherche interne" text="Chercher dans le périmètre autorisé." />
