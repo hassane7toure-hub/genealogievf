@@ -1,7 +1,7 @@
 import { del, head } from "@vercel/blob";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getActor } from "@/lib/auth";
-import { canManageCommittee, canWriteGenealogy } from "@/lib/authorization";
+import { canEditPublicContent, canManageCommittee, canWriteGenealogy } from "@/lib/authorization";
 import { isBlobConfigured } from "@/lib/env";
 import { FILE_RULES, IMAGE_MAX_BYTES, parseFileKind } from "@/lib/heritage/files";
 
@@ -22,7 +22,12 @@ export async function POST(request: Request) {
         if (!kind || !actor.user) {
           throw new Error("Envoi refusé.");
         }
-        const allowed = kind === "report" ? canManageCommittee(actor) : canWriteGenealogy(actor);
+        const allowed =
+          kind === "report"
+            ? canManageCommittee(actor)
+            : kind === "editorial"
+              ? canEditPublicContent(actor)
+              : canWriteGenealogy(actor);
         if (!allowed) throw new Error("Envoi refusé.");
         const prefix = `heritage/${actor.user.id}/${kind}/`;
         if (!pathname.startsWith(prefix) || pathname.includes("..")) {

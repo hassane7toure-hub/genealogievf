@@ -73,6 +73,15 @@ export function canAdminister(actor: Actor): boolean {
   return actor.user?.role === "ADMIN";
 }
 
+export function canEditPublicContent(actor: Actor): boolean {
+  const role = actor.user?.role;
+  return role === "EDITOR" || role === "ADMIN";
+}
+
+export function canValidateAds(actor: Actor): boolean {
+  return actor.user?.role === "ADMIN";
+}
+
 export function canRevisePerson(actor: Actor): boolean {
   return canAccessLevel(actor, "C3");
 }
@@ -81,6 +90,8 @@ export function roleLabel(role: AppRole): string {
   switch (role) {
     case "ADMIN":
       return "Administration";
+    case "EDITOR":
+      return "Éditeur";
     case "COMMITTEE_MEMBER":
       return "Comité restreint";
     case "FAMILY_MEMBER":

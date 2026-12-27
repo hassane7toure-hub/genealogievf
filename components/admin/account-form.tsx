@@ -79,7 +79,7 @@ export function AccountForm({
         <div className="grid gap-2">
           <Label htmlFor="role">Rôle</Label>
           <select id="role" name="role" className={selectClass} defaultValue={account.role}>
-            {(["GUEST", "FAMILY_MEMBER", "COMMITTEE_MEMBER", "ADMIN"] as const).map((role) => (
+            {(["GUEST", "EDITOR", "FAMILY_MEMBER", "COMMITTEE_MEMBER", "ADMIN"] as const).map((role) => (
               <option key={role} value={role}>
                 {roleLabel(role)}
               </option>

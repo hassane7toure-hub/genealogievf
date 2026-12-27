@@ -37,3 +37,4 @@ Ouvrez [http://localhost:3000](http://localhost:3000).
 - Héritage (MVP 3) : sources, témoignages oraux, documents, médias, comité de validation et procès-verbaux
 - Administration (MVP 4) : l’administrateur corrige une fiche et met à jour le rôle, le statut et le rattachement d’un compte
 - Plateforme avancée (V3) : chronologie, carte des lieux, recherche élargie, statistiques, médiathèque, publications, export CSV et journal d’audit, sans réécrire le schéma de base.
+- Site public : actualités, événements publics distincts des événements familiaux, annonces validées par l’administration. La rédaction se fait dans `/espace/redaction`.

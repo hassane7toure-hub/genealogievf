@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 const publicLinks = [
   { href: "/histoire", label: "Histoire" },
+  { href: "/actualites", label: "Actualités" },
+  { href: "/evenements-publics", label: "Événements" },
+  { href: "/annonces", label: "Annonces" },
   { href: "/chronologie", label: "Chronologie" },
   { href: "/carte", label: "Carte" },
   { href: "/genealogie", label: "Généalogie" },
@@ -23,7 +26,7 @@ export function PublicMobileNav() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        className={cn(buttonVariants({ variant: "outline", size: "icon" }), "size-11 shrink-0 lg:hidden")}
+        className={cn(buttonVariants({ variant: "outline", size: "icon" }), "size-11 shrink-0 xl:hidden")}
         aria-label="Ouvrir le menu"
       >
         <Menu />

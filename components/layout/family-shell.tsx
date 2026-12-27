@@ -2,7 +2,7 @@ import { UserButton } from "@clerk/nextjs";
 import type { User } from "@prisma/client";
 import { HeritageLogo } from "@/components/brand/heritage-logo";
 import { FamilyNavLinks } from "@/components/layout/family-nav";
-import { canAdminister, canManageCommittee, genealogicalStatusLabel, maxConfidentialityFor, roleLabel, type Actor } from "@/lib/authorization";
+import { canAdminister, canEditPublicContent, canManageCommittee, genealogicalStatusLabel, maxConfidentialityFor, roleLabel, type Actor } from "@/lib/authorization";
 import { Badge } from "@/components/ui/badge";
 
 export function FamilyShell({
@@ -22,7 +22,7 @@ export function FamilyShell({
         <aside className="hidden w-60 shrink-0 lg:block xl:w-64">
           <div className="sticky top-8 rounded-2xl bg-card/90 p-5 ring-1 ring-foreground/10 backdrop-blur-sm">
             <HeritageLogo href="/" size="md" subtitle="Espace famille" />
-            <FamilyNavLinks variant="sidebar" includeAdmin={canAdminister(actor)} includeCommittee={canManageCommittee(actor)} />
+            <FamilyNavLinks variant="sidebar" includeAdmin={canAdminister(actor)} includeCommittee={canManageCommittee(actor)} includeEditor={canEditPublicContent(actor)} />
             <div className="mt-6 border-t pt-4 text-xs text-muted-foreground">
               {user ? (
                 <>
@@ -45,7 +45,7 @@ export function FamilyShell({
               <HeritageLogo href="/espace" size="sm" subtitle="Espace famille" className="min-w-0 flex-1" />
               <UserButton />
             </div>
-            <FamilyNavLinks variant="scroll" includeAdmin={canAdminister(actor)} includeCommittee={canManageCommittee(actor)} />
+            <FamilyNavLinks variant="scroll" includeAdmin={canAdminister(actor)} includeCommittee={canManageCommittee(actor)} includeEditor={canEditPublicContent(actor)} />
           </div>
           <div className="px-4 py-6 pb-10 sm:px-6 lg:px-0 lg:py-0">{children}</div>
         </div>

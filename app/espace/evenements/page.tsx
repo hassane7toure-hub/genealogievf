@@ -23,8 +23,8 @@ export default async function EventsPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="font-heading text-3xl leading-tight sm:text-4xl">Événements</h1>
-        <p className="mt-2 text-muted-foreground">Mariages, funérailles, célébrations et rendez-vous patrimoniaux.</p>
+        <h1 className="font-heading text-3xl leading-tight sm:text-4xl">Événements familiaux</h1>
+        <p className="mt-2 text-muted-foreground">Mariages, funérailles, célébrations et rendez-vous privés de la Grande Famille. Les événements ouverts au public sont publiés séparément sur le site.</p>
       </div>
       {unavailable ? <DatabaseUnavailable /> : null}
       {canWriteFamilyLife(actor) ? <EventForm /> : null}

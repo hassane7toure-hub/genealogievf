@@ -1,7 +1,7 @@
 export const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 export const FILE_MAX_BYTES = 25 * 1024 * 1024;
 
-export type HeritageFileKind = "document" | "audio" | "video" | "report";
+export type HeritageFileKind = "document" | "audio" | "video" | "report" | "editorial";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const DOCUMENT_TYPES = ["application/pdf", ...IMAGE_TYPES];
@@ -36,10 +36,16 @@ export const FILE_RULES: Record<
     accept: "video/mp4,video/webm,.mp4,.webm",
     hint: "Vidéo MP4 ou WebM, jusqu'à 25 Mo.",
   },
+  editorial: {
+    max: IMAGE_MAX_BYTES,
+    types: IMAGE_TYPES,
+    accept: ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp",
+    hint: "Photo JPEG, PNG ou WebP jusqu'à 10 Mo.",
+  },
 };
 
 export function parseFileKind(value: string | null): HeritageFileKind | null {
-  if (value === "document" || value === "audio" || value === "video" || value === "report") return value;
+  if (value === "document" || value === "audio" || value === "video" || value === "report" || value === "editorial") return value;
   return null;
 }
 

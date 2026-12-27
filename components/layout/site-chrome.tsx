@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 
 const publicLinks = [
   { href: "/histoire", label: "Histoire" },
+  { href: "/actualites", label: "Actualités" },
+  { href: "/evenements-publics", label: "Événements" },
+  { href: "/annonces", label: "Annonces" },
   { href: "/chronologie", label: "Chronologie" },
   { href: "/carte", label: "Carte" },
   { href: "/genealogie", label: "Généalogie" },
@@ -19,7 +22,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
         <HeritageLogo href="/" size="sm" priority className="min-w-0 sm:hidden" />
         <HeritageLogo href="/" size="md" priority className="hidden min-w-0 sm:flex" />
-        <nav className="hidden min-w-0 items-center gap-4 text-sm md:flex lg:gap-6" aria-label="Navigation publique">
+        <nav className="hidden min-w-0 items-center gap-3 text-sm xl:flex" aria-label="Navigation publique">
           {publicLinks.map((link) => (
             <Link key={link.href} href={link.href} className="whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground">
               {link.label}
@@ -27,7 +30,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <div className="hidden items-center gap-2 lg:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <Show when="signed-out">
               <SignInButton mode="redirect">
                 <Button variant="ghost">Connexion</Button>

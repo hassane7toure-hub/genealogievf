@@ -46,9 +46,24 @@ enum Gender {
 /// Autorisation applicative (ce que l'utilisateur PEUT faire).
 enum AppRole {
   GUEST
+  EDITOR
   FAMILY_MEMBER
   COMMITTEE_MEMBER
   ADMIN
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum AdvertisementStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
 }
 
 /// Statut généalogique (qui la personne EST dans la lignée).
@@ -121,6 +136,10 @@ model User {
   validationComments  ValidationComment[]
   validationDecisions ValidationDecision[]
   cashReports         CashReport[]
+  newsArticles        NewsArticle[]
+  publicEvents        PublicEvent[]
+  advertisements      Advertisement[]
+  reviewedAds         Advertisement[] @relation("AdReviewer")
 
   @@index([role])
   @@index([genealogicalStatus])
@@ -700,4 +719,64 @@ model ValidationDecision {
   @@index([requestId])
   @@index([meetingReportId])
   @@index([decidedByUserId])
+}
+
+// ---------------------------------------------------------------------------
+// Site public : actualités, événements publics, annonces
+// Distinct des événements familiaux privés (FamilyEvent, C1).
+// ---------------------------------------------------------------------------
+
+model NewsArticle {
+  id           String             @id @default(cuid())
+  title        String
+  body         String
+  imageUrl     String?
+  imageMime    String?
+  publishedAt  DateTime?
+  status       PublicationStatus  @default(DRAFT)
+  authorUserId String?
+  author       User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([status, publishedAt])
+}
+
+model PublicEvent {
+  id           String             @id @default(cuid())
+  title        String
+  description  String?
+  location     String?
+  startsAt     DateTime
+  endsAt       DateTime?
+  imageUrl     String?
+  imageMime    String?
+  publishedAt  DateTime?
+  status       PublicationStatus  @default(DRAFT)
+  authorUserId String?
+  author       User?              @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([status, startsAt])
+}
+
+model Advertisement {
+  id               String               @id @default(cuid())
+  advertiserName   String
+  imageUrl         String?
+  imageMime        String?
+  linkUrl          String
+  startsAt         DateTime
+  endsAt           DateTime
+  status           AdvertisementStatus  @default(DRAFT)
+  authorUserId     String?
+  author           User?                @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  reviewedByUserId String?
+  reviewedBy       User?                @relation("AdReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([status, startsAt, endsAt])
 }

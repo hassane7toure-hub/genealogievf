@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, Shield, Clock3, MapPinned, ChartColumn, Download, Scroll, Library } from "lucide-react";
+import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, Shield, Clock3, MapPinned, ChartColumn, Download, Scroll, Library, Newspaper } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
   { href: "/espace", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/espace/administration", label: "Administration", icon: Shield, adminOnly: true },
+  { href: "/espace/redaction", label: "Rédaction", icon: Newspaper, editorOnly: true },
   { href: "/espace/personnes", label: "Personnes", icon: Users },
   { href: "/espace/arbre", label: "Arbre", icon: Trees },
   { href: "/espace/reunions", label: "Réunions", icon: CalendarDays },
@@ -35,15 +36,18 @@ export function FamilyNavLinks({
   variant,
   includeAdmin = false,
   includeCommittee = false,
+  includeEditor = false,
 }: {
   variant: "sidebar" | "scroll";
   includeAdmin?: boolean;
   includeCommittee?: boolean;
+  includeEditor?: boolean;
 }) {
   const pathname = usePathname();
   const visibleLinks = links.filter((link) => {
     if ("adminOnly" in link && link.adminOnly && !includeAdmin) return false;
     if ("committeeOnly" in link && link.committeeOnly && !includeCommittee) return false;
+    if ("editorOnly" in link && link.editorOnly && !includeEditor) return false;
     return true;
   });
 

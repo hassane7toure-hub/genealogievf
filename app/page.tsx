@@ -10,11 +10,14 @@ import { BRAND_PORTRAIT, BRAND_PORTRAIT_ALT } from "@/lib/brand";
 import { getRootPerson, listVisiblePeople } from "@/lib/genealogy/queries";
 import { loadGenealogy } from "@/lib/genealogy/safe";
 import { personDisplayName } from "@/lib/genealogy/format";
+import { listActiveAds, listPublishedNews } from "@/lib/editorial/queries";
 
 export default async function HomePage() {
   const actor = await getActor();
   const { value: root } = await loadGenealogy(() => getRootPerson(actor), null);
   const { value: people } = await loadGenealogy(() => listVisiblePeople(actor), []);
+  const { value: news } = await loadGenealogy(() => listPublishedNews(), []);
+  const { value: ads } = await loadGenealogy(() => listActiveAds(), []);
 
   return (
     <>
@@ -74,6 +77,42 @@ export default async function HomePage() {
             <Feature icon={Shield} title="Confidentialité" text="C0 public, C1 famille, C2 descendants, C3 comité — contrôlé côté serveur." />
             <Feature icon={Users} title="Espace famille" text="Tableau de bord authentifié pour les membres reconnus." />
           </div>
+          {news.length > 0 ? (
+            <div className="mt-10 grid gap-4">
+              <div className="flex items-end justify-between gap-3">
+                <h2 className="font-heading text-2xl">Actualités</h2>
+                <Link href="/actualites" className="text-sm text-primary underline-offset-4 hover:underline">Toutes les actualités</Link>
+              </div>
+              {news.slice(0, 3).map((article) => (
+                <Card key={article.id}>
+                  <CardHeader>
+                    <CardTitle>
+                      <Link href={`/actualites/${article.id}`}>{article.title}</Link>
+                    </CardTitle>
+                    <CardDescription className="line-clamp-2">{article.body}</CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          ) : null}
+          {ads.length > 0 ? (
+            <div className="mt-10 grid gap-4">
+              <div className="flex items-end justify-between gap-3">
+                <h2 className="font-heading text-2xl">Annonces</h2>
+                <Link href="/annonces" className="text-sm text-primary underline-offset-4 hover:underline">Toutes les annonces</Link>
+              </div>
+              {ads.slice(0, 3).map((ad) => (
+                <Card key={ad.id}>
+                  <CardHeader>
+                    <CardTitle>{ad.advertiserName}</CardTitle>
+                    <CardDescription>
+                      <a href={ad.linkUrl} className="break-all underline-offset-4 hover:underline" target="_blank" rel="noreferrer">{ad.linkUrl}</a>
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          ) : null}
         </section>
       </main>
       <SiteFooter />

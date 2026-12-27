@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, ShieldCheck, Clock3, MapPinned, ChartColumn } from "lucide-react";
+import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, ShieldCheck, Clock3, MapPinned, ChartColumn, Newspaper } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SetupBanner } from "@/components/heritage/setup-banner";
 import { getActor } from "@/lib/auth";
-import { canAdminister, genealogicalStatusLabel, maxConfidentialityFor, roleLabel } from "@/lib/authorization";
+import { canAdminister, canEditPublicContent, genealogicalStatusLabel, maxConfidentialityFor, roleLabel } from "@/lib/authorization";
 import { listVisiblePeople } from "@/lib/genealogy/queries";
 import { loadGenealogy } from "@/lib/genealogy/safe";
 import { isDatabaseConfigured } from "@/lib/env";
@@ -72,11 +72,14 @@ export default async function DashboardPage() {
         {canAdminister(actor) ? (
           <Shortcut href="/espace/administration" icon={ShieldCheck} title="Administration" text="Modifier un rôle, un statut, ou lier un compte à une fiche." />
         ) : null}
+        {canEditPublicContent(actor) ? (
+          <Shortcut href="/espace/redaction" icon={Newspaper} title="Rédaction" text="Actualités, événements publics et annonces, avec aperçu et retrait." />
+        ) : null}
         <Shortcut href="/espace/personnes" icon={Users} title="Personnes" text="Consulter et, si vous y êtes autorisé, ajouter une fiche." />
         <Shortcut href="/espace/arbre" icon={Trees} title="Arbre" text="Choisir une personne et afficher sa lignée jusqu'au premier ancêtre." />
         <Shortcut href="/espace/recherche" icon={Search} title="Recherche interne" text="Chercher dans le périmètre autorisé." />
         <Shortcut href="/espace/reunions" icon={CalendarDays} title="Réunions" text="Convocations et ordres du jour." />
-        <Shortcut href="/espace/evenements" icon={Calendar} title="Événements" text="Mariages, funérailles et rendez-vous patrimoniaux." />
+        <Shortcut href="/espace/evenements" icon={Calendar} title="Événements familiaux" text="Mariages, funérailles et rendez-vous privés de la famille." />
         <Shortcut href="/espace/discussions" icon={MessagesSquare} title="Discussions" text="Débattre et voter, voix nominative." />
         <Shortcut href="/espace/caisse" icon={Wallet} title="Caisse" text="Cotisations, dépenses et rapport de caisse de chaque réunion." />
         <Shortcut href="/espace/heritage" icon={ScrollText} title="Héritage" text="Sources, témoignages, documents et validation du comité." />

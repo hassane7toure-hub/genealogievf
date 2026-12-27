@@ -12,7 +12,7 @@ export type AccountFormState = { error?: string; saved?: boolean } | null;
 
 const accountSchema = z.object({
   userId: z.string().min(1, "Choisissez un compte."),
-  role: z.enum(["GUEST", "FAMILY_MEMBER", "COMMITTEE_MEMBER", "ADMIN"]),
+  role: z.enum(["GUEST", "EDITOR", "FAMILY_MEMBER", "COMMITTEE_MEMBER", "ADMIN"]),
   genealogicalStatus: z.enum(["UNLINKED", "FAMILY_MEMBER", "DIRECT_DESCENDANT"]),
   personId: z.string().optional(),
 });
