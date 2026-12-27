@@ -12,10 +12,12 @@ export function TreePersonChoice({
   people,
   selectedId,
   actionPath,
+  view,
 }: {
   people: TreePersonOption[];
   selectedId?: string;
   actionPath: string;
+  view?: string;
 }) {
   const [query, setQuery] = useState("");
   const options = useMemo(() => {
@@ -65,9 +67,21 @@ export function TreePersonChoice({
         <Button type="submit">Afficher</Button>
       </div>
       {selectedId && selectedId !== "lignee" ? (
-        <Link href={`${actionPath}?personne=lignee`} className="text-sm text-primary underline-offset-4 hover:underline">
-          Afficher la lignée complète
-        </Link>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link href={`${actionPath}?personne=${selectedId}`} className="text-primary underline-offset-4 hover:underline">
+            Lignée jusqu&apos;au premier ancêtre
+          </Link>
+          <Link
+            href={`${actionPath}?personne=${selectedId}&vue=descendants`}
+            className="text-primary underline-offset-4 hover:underline"
+            aria-current={view === "descendants" ? "page" : undefined}
+          >
+            Descendance de cette personne
+          </Link>
+          <Link href={`${actionPath}?personne=lignee`} className="text-primary underline-offset-4 hover:underline">
+            Afficher la lignée complète
+          </Link>
+        </div>
       ) : null}
     </form>
   );

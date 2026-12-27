@@ -36,5 +36,4 @@ Ouvrez [http://localhost:3000](http://localhost:3000).
 - Vie de famille (V2) : réunions, événements, discussions/votes, caisse, notifications
 - Héritage (MVP 3) : sources, témoignages oraux, documents, médias, comité de validation et procès-verbaux
 - Administration (MVP 4) : l’administrateur corrige une fiche et met à jour le rôle, le statut et le rattachement d’un compte
-
-La plateforme avancée (V3) viendra ensuite, sans réécrire le schéma de base.
+- Plateforme avancée (V3) : chronologie, carte des lieux, recherche élargie, statistiques, médiathèque, publications, export CSV et journal d’audit, sans réécrire le schéma de base.

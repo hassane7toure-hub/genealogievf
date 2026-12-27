@@ -8,6 +8,7 @@ const links = [
   { href: "/espace/heritage", label: "Sources" },
   { href: "/espace/heritage/temoignages", label: "Témoignages" },
   { href: "/espace/heritage/documents", label: "Documents" },
+  { href: "/espace/heritage/medias", label: "Médias" },
   { href: "/espace/heritage/validation", label: "Validation" },
 ];
 

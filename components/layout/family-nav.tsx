@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, Shield } from "lucide-react";
+import { Trees, Users, Search, LayoutDashboard, BookOpen, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, Shield, Clock3, MapPinned, ChartColumn, Download, Scroll, Library } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -16,6 +16,12 @@ const links = [
   { href: "/espace/caisse", label: "Caisse", icon: Wallet },
   { href: "/espace/notifications", label: "Notifications", icon: Bell },
   { href: "/espace/heritage", label: "Héritage", icon: ScrollText },
+  { href: "/espace/chronologie", label: "Chronologie", icon: Clock3 },
+  { href: "/espace/carte", label: "Carte", icon: MapPinned },
+  { href: "/espace/statistiques", label: "Statistiques", icon: ChartColumn },
+  { href: "/espace/publications", label: "Publications", icon: Library },
+  { href: "/espace/export", label: "Export", icon: Download },
+  { href: "/espace/audit", label: "Audit", icon: Scroll, committeeOnly: true },
   { href: "/espace/recherche", label: "Recherche", icon: Search },
   { href: "/histoire", label: "Site public", icon: BookOpen },
 ];
@@ -28,12 +34,18 @@ function isActive(href: string, pathname: string) {
 export function FamilyNavLinks({
   variant,
   includeAdmin = false,
+  includeCommittee = false,
 }: {
   variant: "sidebar" | "scroll";
   includeAdmin?: boolean;
+  includeCommittee?: boolean;
 }) {
   const pathname = usePathname();
-  const visibleLinks = links.filter((link) => !("adminOnly" in link && link.adminOnly) || includeAdmin);
+  const visibleLinks = links.filter((link) => {
+    if ("adminOnly" in link && link.adminOnly && !includeAdmin) return false;
+    if ("committeeOnly" in link && link.committeeOnly && !includeCommittee) return false;
+    return true;
+  });
 
   if (variant === "scroll") {
     return (

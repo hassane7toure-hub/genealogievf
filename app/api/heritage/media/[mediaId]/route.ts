@@ -11,8 +11,22 @@ export async function GET(
 ) {
   const { mediaId } = await context.params;
   const actor = await getActor();
-  const media = await requirePrisma().heritageMedia.findUnique({ where: { id: mediaId } });
-  if (!media || !canAccessLevel(actor, media.confidentialityLevel) || !isStoredFile(media.url)) {
+  const media = await requirePrisma().heritageMedia.findUnique({
+    where: { id: mediaId },
+    include: {
+      person: { select: { confidentialityLevel: true } },
+      testimony: { select: { confidentialityLevel: true } },
+      document: { select: { confidentialityLevel: true } },
+    },
+  });
+  if (
+    !media ||
+    !canAccessLevel(actor, media.confidentialityLevel) ||
+    (media.person && !canAccessLevel(actor, media.person.confidentialityLevel)) ||
+    (media.testimony && !canAccessLevel(actor, media.testimony.confidentialityLevel)) ||
+    (media.document && !canAccessLevel(actor, media.document.confidentialityLevel)) ||
+    !isStoredFile(media.url)
+  ) {
     return new Response("Introuvable", { status: 404 });
   }
   if (!isBlobConfigured()) {

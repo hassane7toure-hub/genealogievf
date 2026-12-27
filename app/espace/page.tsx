@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, ShieldCheck } from "lucide-react";
+import { Trees, Users, Search, Shield, CalendarDays, Calendar, MessagesSquare, Wallet, Bell, ScrollText, ShieldCheck, Clock3, MapPinned, ChartColumn } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SetupBanner } from "@/components/heritage/setup-banner";
@@ -80,6 +80,9 @@ export default async function DashboardPage() {
         <Shortcut href="/espace/discussions" icon={MessagesSquare} title="Discussions" text="Débattre et voter, voix nominative." />
         <Shortcut href="/espace/caisse" icon={Wallet} title="Caisse" text="Cotisations, dépenses et rapport de caisse de chaque réunion." />
         <Shortcut href="/espace/heritage" icon={ScrollText} title="Héritage" text="Sources, témoignages, documents et validation du comité." />
+        <Shortcut href="/espace/chronologie" icon={Clock3} title="Chronologie" text="Parcourir les dates visibles, sans transformer un témoignage en fait." />
+        <Shortcut href="/espace/carte" icon={MapPinned} title="Carte" text="Retrouver les lieux documentés, sans coordonnées inventées." />
+        <Shortcut href="/espace/statistiques" icon={ChartColumn} title="Statistiques" text="Compter les fiches et pièces visibles avec votre accès." />
         <Shortcut href="/espace/notifications" icon={Bell} title="Notifications" text={`${value.unread} alerte${value.unread > 1 ? "s" : ""} non lue${value.unread > 1 ? "s" : ""}.`} />
       </div>
       {value.meetings.length > 0 ? (

@@ -177,16 +177,29 @@ export function buildDescendantTree(
   return walk(rootId, new Set());
 }
 
+export function filterTreeByBranch(node: TreeNode, branchName: string): TreeNode | null {
+  const children = node.children
+    .map((child) => filterTreeByBranch(child, branchName))
+    .filter((child): child is TreeNode => Boolean(child));
+  if (node.branchName !== branchName && children.length === 0) return null;
+  return { ...node, children };
+}
+
 export function prepareVisibleTree(
   people: PersonForTree[],
   lineageRootId: string | null | undefined,
   requestedPersonId?: string,
+  view?: string,
 ) {
   const requested = requestedPersonId?.trim() || null;
   if (requested && !people.some((person) => person.id === requested)) {
     return { tree: null, detached: [], focusedId: null, startId: null, unknown: true as const, lineageOnly: false as const };
   }
   const focusedId = requested;
+  if (focusedId && view === "descendants") {
+    const tree = buildDescendantTree(people, focusedId, lineageRootId ?? focusedId);
+    return { tree, detached: [], focusedId, startId: focusedId, unknown: false as const, lineageOnly: false as const };
+  }
   if (focusedId) {
     const tree = buildAncestorLine(people, focusedId, lineageRootId ?? undefined);
     return { tree, detached: [], focusedId, startId: focusedId, unknown: false as const, lineageOnly: true as const };

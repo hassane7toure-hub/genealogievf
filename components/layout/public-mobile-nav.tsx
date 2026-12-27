@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 
 const publicLinks = [
   { href: "/histoire", label: "Histoire" },
+  { href: "/chronologie", label: "Chronologie" },
+  { href: "/carte", label: "Carte" },
   { href: "/genealogie", label: "Généalogie" },
   { href: "/arbre", label: "Arbre" },
   { href: "/recherche", label: "Recherche" },
